@@ -18,6 +18,7 @@ NovaOS is a freestanding x86-64 kernel loaded by Limine.
 - COM1 serial output is used for early diagnostics and the initial syscall write target.
 - The framebuffer driver draws the boot splash.
 - The PS/2 keyboard driver handles set-1 make/break codes via IRQ1 and places translated ASCII characters into a small non-blocking queue. Extended keys and advanced keyboard layouts are not implemented.
+- The serial driver exposes non-blocking COM1 input so the same command console works from a terminal connected to QEMU's serial port.
 
 ## Memory
 
@@ -27,7 +28,9 @@ NovaOS is a freestanding x86-64 kernel loaded by Limine.
 - NX is enabled through EFER when CPUID reports support. CR0.WP is enabled.
 - kernel/mm/heap.c provides a small-object heap backed by physical pages. It supports free and block splitting; coalescing and multi-page allocations are not implemented.
 
-## Tasks, processes, and syscalls
+## Console, tasks, processes, and syscalls
+
+- kernel/apps/console.c implements a small interactive kernel console with help, ls, cat, mem, ticks, apps, run, echo, and clear commands. It accepts input from COM1 or the PS/2 keyboard and uses the RAM VFS and app registry.
 
 - kernel/task/context_switch.S saves and restores the callee-saved register set and stack pointer.
 - kernel/task/scheduler.c runs stackful tasks with per-task kernel stacks. The PIT preempts a running task by switching back to the scheduler from the interrupt path. Completed task slots can be reused.
