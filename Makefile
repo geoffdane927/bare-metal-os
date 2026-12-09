@@ -5,7 +5,8 @@ CFLAGS := -std=gnu11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-stack-protect
 ASFLAGS := -m64 -ffreestanding -fno-pic -fno-pie -mno-red-zone
 LDFLAGS := -nostdlib -z max-page-size=0x1000 -T linker.ld
 SOURCES := $(shell find kernel -name '*.c')
-OBJECTS := $(patsubst kernel/%.c,build/%.o,$(SOURCES)) build/arch/x86_64/boot.o
+ASM_SOURCES := $(shell find kernel -name '*.S')
+OBJECTS := $(patsubst kernel/%.c,build/%.o,$(SOURCES)) $(patsubst kernel/%.S,build/%.o,$(ASM_SOURCES))
 .PHONY: all clean iso run toolchain-check limine
 all: iso
 toolchain-check:
@@ -15,7 +16,7 @@ toolchain-check:
 build/%.o: kernel/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
-build/arch/x86_64/boot.o: kernel/arch/x86_64/boot.S
+build/%.o: kernel/%.S
 	@mkdir -p $(dir $@)
 	$(CC) $(ASFLAGS) -c $< -o $@
 build/kernel.elf: $(OBJECTS) linker.ld
