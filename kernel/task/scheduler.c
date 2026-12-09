@@ -1,7 +1,69 @@
 #include "kernel.h"
 #define MAX_TASKS 32
-typedef struct{char name[24];void(*entry)(void*);void*arg;uint64_t next;uint32_t interval;bool active;} task_t;
-static task_t tasks[MAX_TASKS];static uint32_t count;static uint64_t cycles;
-int task_create(const char *name,void(*entry)(void*),void *arg,uint32_t interval){if(!entry||count>=MAX_TASKS)return -1;task_t*t=&tasks[count];size_t i=0;while(name&&name[i]&&i<23){t->name[i]=name[i];i++;}t->name[i]=0;t->entry=entry;t->arg=arg;t->interval=interval?interval:1;t->next=timer_ticks();t->active=true;return (int)count++;}
-void scheduler_init(void){memset(tasks,0,sizeof(tasks));count=0;cycles=0;log_info("Cooperative task scheduler initialized.");}
-void scheduler_run_once(void){uint64_t now=timer_ticks();for(uint32_t i=0;i<count;i++){task_t*t=&tasks[i];if(t->active&&now>=t->next){t->next=now+t->interval;t->entry(t->arg);}}cycles++;}
+typedef struct {
+    char name[24];
+    void (*entry)(void *);
+    void *arg;
+    uint64_t next;
+    uint32_t interval;
+    bool active;
+    uint64_t saved_rsp;
+    uint64_t stack_top;
+    void *stack_page;
+} task_t;
+static task_t tasks[MAX_TASKS];
+static uint32_t count;
+static uint64_t scheduler_rsp;
+static uint64_t scheduler_stack_rsp;
+static task_t *current_task;
+extern void context_switch(uint64_t *old_rsp,uint64_t new_rsp);
+static void task_trampoline(void) __attribute__((noreturn));
+static void task_trampoline(void){
+    for(;;){
+        task_t *t=current_task;
+        if(!t||!t->active)panic("Invalid task context");
+        t->entry(t->arg);
+        tss_set_rsp0(scheduler_stack_rsp);
+        context_switch(&t->saved_rsp,scheduler_rsp);
+    }
+}
+int task_create(const char *name,void(*entry)(void*),void *arg,uint32_t interval){
+    if(!entry||count>=MAX_TASKS)return -1;
+    void *stack=pmm_alloc_page();
+    if(!stack)return -1;
+    task_t *t=&tasks[count];
+    memset(t,0,sizeof(*t));
+    size_t i=0;while(name&&name[i]&&i<23){t->name[i]=name[i];i++;}t->name[i]=0;
+    t->entry=entry;t->arg=arg;t->interval=interval?interval:1;t->next=timer_ticks();t->active=true;
+    t->stack_page=stack;
+    t->stack_top=((uint64_t)(uintptr_t)stack+PAGE_SIZE)&~15ULL;
+    uint64_t *initial=(uint64_t *)(uintptr_t)(t->stack_top-64);
+    for(int n=0;n<6;n++)initial[n]=0;
+    initial[6]=(uint64_t)(uintptr_t)task_trampoline;
+    t->saved_rsp=(uint64_t)(uintptr_t)initial;
+    return (int)count++;
+}
+void scheduler_init(void){
+    memset(tasks,0,sizeof(tasks));count=0;scheduler_rsp=0;scheduler_stack_rsp=0;current_task=0;
+    log_info("Stackful cooperative scheduler initialized (one kernel stack per task).");
+}
+void task_yield(void){
+    if(!current_task)return;
+    tss_set_rsp0(scheduler_stack_rsp);
+    context_switch(&current_task->saved_rsp,scheduler_rsp);
+}
+void scheduler_run_once(void){
+    __asm__ volatile("mov %%rsp,%0":"=r"(scheduler_stack_rsp));
+    uint64_t now=timer_ticks();
+    for(uint32_t i=0;i<count;i++){
+        task_t *t=&tasks[i];
+        if(t->active&&now>=t->next){
+            t->next=now+t->interval;
+            current_task=t;
+            tss_set_rsp0(t->stack_top);
+            context_switch(&scheduler_rsp,t->saved_rsp);
+            tss_set_rsp0(scheduler_stack_rsp);
+            current_task=0;
+        }
+    }
+}
