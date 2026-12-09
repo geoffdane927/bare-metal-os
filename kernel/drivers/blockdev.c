@@ -39,7 +39,7 @@ void blockdev_self_test(void){
     if(blockdev_read(device,0,1,superblock)!=0){log_warn("Cannot inspect disk before self-test.");return;}
     bool blank=true;
     for(size_t i=0;i<sizeof(superblock);i++)if(superblock[i]){blank=false;break;}
-    static const char novafs_magic[7]="NOVAFS1";
+    static const char novafs_magic[]="NOVAFS1";
     if(!blank){
         if(memcmp(superblock,novafs_magic,sizeof(novafs_magic))==0)
             log_info("Existing NovaFS disk found; skipping destructive block self-test.");
