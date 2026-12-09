@@ -11,10 +11,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y build-essential gcc-x86-64-linux-gnu binutils-x86-64-linux-gnu xorriso git qemu-system-x86
       - name: Compile kernel ELF
         run: make build/kernel.elf CROSS=x86_64-linux-gnu-
-      - name: Inspect memory and heap routines
-        run: |
-          x86_64-linux-gnu-nm -n build/kernel.elf | grep -E 'heap_init|heap_add_page|pmm_alloc_page|kmain'
-          x86_64-linux-gnu-objdump -d -Mintel build/kernel.elf | grep -B12 -A28 -E '<heap_init>|<heap_add_page>|<pmm_alloc_page>'
       - name: Create bootable ISO
         run: make iso CROSS=x86_64-linux-gnu-
       - name: QEMU boot smoke test
