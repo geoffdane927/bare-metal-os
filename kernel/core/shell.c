@@ -41,11 +41,11 @@ static void execute(char *input){
         serial_write(n>=0?"written\n":"write failed\n");return;
     }
     if(strcmp(input,"exec")==0){
-        if(!*arg){serial_write("usage: exec /path/program.elf\\n");return;}
+        if(!*arg){serial_write("usage: exec /path/program.elf\n");return;}
         __asm__ volatile("cli":::"memory");
         int result=process_launch(arg);
         __asm__ volatile("sti":::"memory");
-        serial_write(result==0?"process started\\n":"exec failed\\n");return;
+        serial_write(result==0?"process started\n":"exec failed\n");return;
     }
     if(strcmp(input,"apps")==0){app_list();return;}
     if(strcmp(input,"run")==0){
