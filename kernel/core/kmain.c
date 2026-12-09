@@ -15,6 +15,8 @@ void kmain(void){
     interrupts_init();
     heap_init();
     vm_self_test();
+    vfs_init();
+    vfs_list("/");
     keyboard_init();
     timer_init(100);
     scheduler_init();
