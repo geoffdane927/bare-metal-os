@@ -28,6 +28,6 @@ void heap_init(void); void *kmalloc(size_t n); void kfree(void *p);
 void gdt_init(void); void tss_set_rsp0(uint64_t stack_top);
 bool cpu_nx_enabled(void); void cpu_init(void); void interrupts_init(void); void timer_init(uint32_t hz); uint64_t timer_ticks(void);
 void scheduler_init(void); void task_yield(void); void task_set_kernel_stack_page(void *page); void task_set_cleanup(void (*cleanup)(void *),void *arg); void task_exit_current(void) __attribute__((noreturn)); int task_create(const char *name,void (*entry)(void *),void *arg,uint32_t interval); void scheduler_run_once(void);
-void apps_init(void); int app_launch(const char *name); void app_list(void);
+void syscall_set_current_space(vm_space_t *space); void process_launch_demo(void);\nvoid apps_init(void); int app_launch(const char *name); void app_list(void);
 void *memset(void *d,int c,size_t n); void *memcpy(void *d,const void *s,size_t n); size_t strlen(const char *s); int strcmp(const char *a,const char *b);
 #endif
