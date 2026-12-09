@@ -33,7 +33,9 @@ int process_launch_demo(void){
     void *stack=pmm_alloc_page();
     p->kernel_stack=pmm_alloc_page();
     if(!code||!stack||!p->kernel_stack){
-        if(code)pmm_free_page(code);if(stack)pmm_free_page(stack);if(p->kernel_stack)pmm_free_page(p->kernel_stack);
+        if(code)pmm_free_page(code);
+        if(stack)pmm_free_page(stack);
+        if(p->kernel_stack)pmm_free_page(p->kernel_stack);
         vm_space_destroy(p->space);kfree(p);return -1;
     }
     size_t code_size=(size_t)(user_blob_end-user_blob_start);
