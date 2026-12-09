@@ -39,7 +39,7 @@ void keyboard_init(void){
     outb(0x64,0xae);
     for(uint32_t n=0;n<100000&& (inb(0x64)&2);n++){}
     outb(0x60,0xf4);
-    log_info("PS/2 keyboard enabled (set-1 scancode translation).");
+    outb(0x21,0xfd);\n    log_info("PS/2 keyboard enabled (set-1 scancode translation).");
 }
 int keyboard_getchar(void){
     if(qtail==qhead)return -1;
