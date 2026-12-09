@@ -8,7 +8,7 @@ static void print_number(uint64_t value){
 }
 static void prompt(void){serial_write("nova:/# ");}
 static void command_help(void){
-    serial_write("Commands: help, ls [path], cat <path>, touch <path>, mkdir <path>, write <path> <text>, apps, run <app>, mem, uptime, pci, clear\n");
+    serial_write("Commands: help, ls [path], cat <path>, touch <path>, mkdir <path>, write <path> <text>, apps, run <app>, exec <elf>, mem, uptime, pci, clear\n");
 }
 static void execute(char *input){
     char *arg=input;while(*arg&&*arg!=' ')arg++;
@@ -42,9 +42,7 @@ static void execute(char *input){
     }
     if(strcmp(input,"exec")==0){
         if(!*arg){serial_write("usage: exec /path/program.elf\n");return;}
-        __asm__ volatile("cli":::"memory");
         int result=process_launch(arg);
-        __asm__ volatile("sti":::"memory");
         serial_write(result==0?"process started\n":"exec failed\n");return;
     }
     if(strcmp(input,"apps")==0){app_list();return;}
@@ -72,7 +70,10 @@ void shell_init(void){
 }
 static void handle_character(int c){
     if(c=='\r'||c=='\n'){
-        serial_putc('\n');line[line_length]=0;execute(line);
+        serial_putc('\n');line[line_length]=0;
+        uint64_t flags;__asm__ volatile("pushfq; popq %0; cli":"=r"(flags)::"memory");
+        execute(line);
+        if(flags&(1ULL<<9))__asm__ volatile("sti":::"memory");
         line_length=0;memset(line,0,sizeof(line));prompt();
     }else if(c==8||c==127){
         if(line_length){line[--line_length]=0;serial_write("\b \b");}
