@@ -20,7 +20,7 @@ NovaOS is an original, modular x86-64 hobby operating system. The project is bui
 - Syscalls for serial output, yielding, timer ticks, exit, and RAM-filesystem file operations
 - RAM VFS with directories, file descriptors, create/truncate, read, and write
 - User-mode CPU exceptions terminate the offending process instead of panicking the kernel
-- Built-in kernel background services and an embedded ELF test application
+- Built-in kernel background services, an interactive serial/PS/2 command console, and an embedded ELF test application
 - QEMU boot + user-process integration smoke test in GitHub Actions
 - Successful CI runs publish a bootable NovaOS-bootable-ISO artifact
 
@@ -71,6 +71,6 @@ NovaOS is a working bootable hobby-kernel foundation, not yet a complete general
 5. SMP/multicore support and further memory-management hardening.
 6. A user-mode graphics stack and, after that, the modern desktop/window manager.
 
-The current VFS is volatile RAM storage. The kernel has no persistent disk filesystem, USB stack, network stack, SMP, or desktop shell.
+The kernel console accepts help, ls, cat, mem, ticks, apps, run, echo, and clear commands over the serial port or PS/2 keyboard. The current VFS is volatile RAM storage. The kernel has no persistent disk filesystem, USB stack, network stack, SMP, or desktop shell.
 
 **Do not install this on physical hardware.** Keep testing in QEMU until storage, drivers, recovery paths, and broader hardware support are substantially more complete.
