@@ -24,7 +24,8 @@ static uint64_t *walk_next(uint64_t *root,uint16_t index,bool create,bool user){
     return entry_table(*entry);
 }
 static int map_on_root(uint64_t *root,uint64_t virt,uint64_t phys,uint64_t flags){
-    if(!root||!canonical(virt)||(virt&(PAGE_SIZE-1))||(phys&(PAGE_SIZE-1)))return -1;\n    if((flags&VM_FLAG_NO_EXECUTE)&&!cpu_nx_enabled())return -1;
+    if(!root||!canonical(virt)||(virt&(PAGE_SIZE-1))||(phys&(PAGE_SIZE-1)))return -1;
+    if((flags&VM_FLAG_NO_EXECUTE)&&!cpu_nx_enabled())return -1;
     bool user=(flags&VM_USER)!=0;
     uint16_t i4=(virt>>39)&0x1ff,i3=(virt>>30)&0x1ff,i2=(virt>>21)&0x1ff,i1=(virt>>12)&0x1ff;
     uint64_t *pdpt=walk_next(root,i4,true,user);if(!pdpt)return -1;
