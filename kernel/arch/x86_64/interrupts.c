@@ -11,7 +11,8 @@ void interrupts_init(void){
     memset(idt,0,sizeof(idt));
     for(int i=0;i<32;i++)set_gate(i,isr_stub_table[i],0x8e,0);
     set_gate(32,(void*)timer_irq_handler,0x8e,0);
-    set_gate(33,(void*)keyboard_irq_handler,0x8e,0);\n    set_gate(8,isr_stub_table[8],0x8e,1);
+    set_gate(33,(void*)keyboard_irq_handler,0x8e,0);
+    set_gate(8,isr_stub_table[8],0x8e,1);
     outb(0x20,0x11);outb(0xa0,0x11);
     outb(0x21,0x20);outb(0xa1,0x28);
     outb(0x21,0x04);outb(0xa1,0x02);
