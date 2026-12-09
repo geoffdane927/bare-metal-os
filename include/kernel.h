@@ -20,7 +20,9 @@ void serial_init(void); void serial_write(const char *s); void serial_putc(char 
 void log_info(const char *s); void log_warn(const char *s); void panic(const char *s) __attribute__((noreturn));
 void framebuffer_init(struct limine_framebuffer *fb); void framebuffer_splash(void);
 uint64_t pmm_virt_to_phys(const void *ptr); void pmm_free_phys_page(uint64_t phys);
-typedef struct vm_space vm_space_t;\nvoid vm_init(uint64_t hhdm);\nvm_space_t *vm_space_create(void); void vm_space_activate(vm_space_t *space); int vm_space_map_page(vm_space_t *space,uint64_t virt,uint64_t phys,uint64_t flags); int vm_space_unmap_page(vm_space_t *space,uint64_t virt,uint64_t *physical_out); uint64_t vm_space_translate(vm_space_t *space,uint64_t virt); void vm_space_destroy(vm_space_t *space); int vm_map_page(uint64_t virt,uint64_t phys,uint64_t flags); int vm_unmap_page(uint64_t virt); uint64_t vm_translate(uint64_t virt);
+typedef struct vm_space vm_space_t;
+void vm_init(uint64_t hhdm);
+vm_space_t *vm_space_create(void); void vm_space_activate(vm_space_t *space); int vm_space_map_page(vm_space_t *space,uint64_t virt,uint64_t phys,uint64_t flags); int vm_space_unmap_page(vm_space_t *space,uint64_t virt,uint64_t *physical_out); uint64_t vm_space_translate(vm_space_t *space,uint64_t virt); void vm_space_destroy(vm_space_t *space); int vm_map_page(uint64_t virt,uint64_t phys,uint64_t flags); int vm_unmap_page(uint64_t virt); uint64_t vm_translate(uint64_t virt);
 void pmm_init(struct limine_memmap_response *map,uint64_t hhdm); void *pmm_alloc_page(void); void pmm_free_page(void *page); uint64_t pmm_pages_total(void); uint64_t pmm_pages_free(void);
 void heap_init(void); void *kmalloc(size_t n); void kfree(void *p);
 void gdt_init(void); void tss_set_rsp0(uint64_t stack_top);
