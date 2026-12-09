@@ -47,5 +47,6 @@ void pmm_free_page(void *page){
     if(p<256||bit_used(p)==false)return;
     set_free(p);free_pages++;if(p<search_hint)search_hint=p;
 }
-uint64_t pmm_virt_to_phys(const void *ptr){uint64_t v=(uint64_t)(uintptr_t)ptr;return v>=hhdm_base?v-hhdm_base:0;}\nuint64_t pmm_pages_total(void){return total_pages;}
+uint64_t pmm_virt_to_phys(const void *ptr){uint64_t v=(uint64_t)(uintptr_t)ptr;return v>=hhdm_base?v-hhdm_base:0;}
+uint64_t pmm_pages_total(void){return total_pages;}
 uint64_t pmm_pages_free(void){return free_pages;}
