@@ -17,12 +17,18 @@ block_device_t *blockdev_get(const char *name){
 }
 size_t blockdev_count(void){return device_count;}
 int blockdev_read(block_device_t *device,uint64_t lba,uint32_t count,void *buffer){
-    if(!device||!buffer||!count||lba>=device->sector_count||count>device->sector_count-lba)return -1;
-    return device->read(device,lba,count,buffer);
+    uint64_t flags=irq_save();
+    if(!device||!buffer||!count||lba>=device->sector_count||count>device->sector_count-lba){irq_restore(flags);return -1;}
+    int result=device->read(device,lba,count,buffer);
+    irq_restore(flags);
+    return result;
 }
 int blockdev_write(block_device_t *device,uint64_t lba,uint32_t count,const void *buffer){
-    if(!device||!device->write||!buffer||!count||lba>=device->sector_count||count>device->sector_count-lba)return -1;
-    return device->write(device,lba,count,buffer);
+    uint64_t flags=irq_save();
+    if(!device||!device->write||!buffer||!count||lba>=device->sector_count||count>device->sector_count-lba){irq_restore(flags);return -1;}
+    int result=device->write(device,lba,count,buffer);
+    irq_restore(flags);
+    return result;
 }
 
 void blockdev_self_test(void){
