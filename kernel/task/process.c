@@ -9,7 +9,6 @@ extern void enter_user_mode(uint64_t entry,uint64_t user_stack) __attribute__((n
 #define USER_STACK 0x00007fffffffd000ULL
 static void process_cleanup(void *arg){
     demo_process_t *p=(demo_process_t *)arg;
-    syscall_set_current_space(0);
     vm_space_destroy(p->space);
     pmm_free_page(p->kernel_stack);
     kfree(p);
@@ -19,7 +18,7 @@ static void process_entry(void *arg){
     demo_process_t *p=(demo_process_t *)arg;
     task_set_kernel_stack_page(p->kernel_stack);
     task_set_cleanup(process_cleanup,p);
-    syscall_set_current_space(p->space);
+    task_set_address_space(p->space);
     vm_space_activate(p->space);
     enter_user_mode(USER_CODE,USER_STACK+PAGE_SIZE-16);
 }
