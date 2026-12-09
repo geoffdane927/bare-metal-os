@@ -29,7 +29,7 @@ NovaOS is an original x86-64 hobby operating system. This repository is building
 
 The scheduler can preempt kernel tasks and user processes. Each scheduled task has its own kernel stack and address space. User processes receive separate lower-half page tables while sharing only the kernel's higher-half mappings.
 
-The syscall ABI currently supports serial write, yield, timer ticks, exit, and filesystem open/read/write/close. The kernel builds a standalone ELF64 test executable, installs it as `/system/demo.elf` in the RAM filesystem, loads its loadable segments into user memory, and runs it at ring 3. The test program writes a file to `/disk/message.txt`, reads it back, yields to the scheduler, and exits.
+The syscall ABI currently supports serial write, yield, timer ticks, exit, and filesystem open/read/write/close. The kernel builds a standalone ELF64 test executable, installs it as `/system/demo.elf` in RAM and `/disk/demo.elf` on persistent storage, loads its loadable segments into user memory, and runs it at ring 3. The test program writes a file to `/disk/message.txt`, reads it back, yields to the scheduler, and exits.
 
 The built-in app registry still launches trusted kernel callbacks; those callbacks are not sandboxed. The ELF loader supports simple static executables with loadable segments; dynamic linking, relocations, shared libraries, arguments/environment, and loading arbitrary programs from disk are not implemented yet.
 
@@ -64,7 +64,7 @@ Type `help` at the NovaOS prompt. Available commands include:
 - `touch /disk/notes.txt`
 - `write /disk/notes.txt hello from NovaOS`
 - `mkdir /home/projects`
-- `apps`, `mem`, `uptime`, and `clear`
+- `apps`, `ps`, `exec /disk/demo.elf`, `mem`, `uptime`, `pci`, and `clear`
 
 ## Project layout
 
