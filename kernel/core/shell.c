@@ -8,7 +8,7 @@ static void print_number(uint64_t value){
 }
 static void prompt(void){serial_write("nova:/# ");}
 static void command_help(void){
-    serial_write("Commands: help, ls [path], cat <path>, touch <path>, mkdir <path>, write <path> <text>, apps, run <app>, exec <elf>, mem, uptime, pci, clear\n");
+    serial_write("Commands: help, ls [path], cat <path>, touch <path>, mkdir <path>, write <path> <text>, apps, run <app>, exec <elf>, ps, mem, uptime, pci, clear\n");
 }
 static void execute(char *input){
     char *arg=input;while(*arg&&*arg!=' ')arg++;
@@ -46,6 +46,7 @@ static void execute(char *input){
         serial_write(result==0?"process started\n":"exec failed\n");return;
     }
     if(strcmp(input,"apps")==0){app_list();return;}
+    if(strcmp(input,"ps")==0){task_list();return;}
     if(strcmp(input,"run")==0){
         if(!*arg){serial_write("usage: run <app name>\n");return;}
         if(app_launch(arg)!=0)serial_write("app launch failed\n");
