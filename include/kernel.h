@@ -1,0 +1,18 @@
+#ifndef NOVA_KERNEL_H
+#define NOVA_KERNEL_H
+#include <stdint.h>
+#include <stddef.h>
+#include <stdbool.h>
+#include "limine.h"
+#define PAGE_SIZE 4096UL
+#define ARRAY_LEN(a) (sizeof(a)/sizeof((a)[0]))
+void serial_init(void); void serial_write(const char *s); void serial_putc(char c);
+void log_info(const char *s); void log_warn(const char *s); void panic(const char *s) __attribute__((noreturn));
+void framebuffer_init(struct limine_framebuffer *fb); void framebuffer_splash(void);
+void pmm_init(struct limine_memmap_response *map,uint64_t hhdm); void *pmm_alloc_page(void); uint64_t pmm_pages_total(void);
+void heap_init(void); void *kmalloc(size_t n); void kfree(void *p);
+void cpu_init(void); void interrupts_init(void); void timer_init(uint32_t hz); uint64_t timer_ticks(void);
+void scheduler_init(void); int task_create(const char *name,void (*entry)(void *),void *arg,uint32_t interval); void scheduler_run_once(void);
+void apps_init(void); int app_launch(const char *name); void app_list(void);
+void *memset(void *d,int c,size_t n); void *memcpy(void *d,const void *s,size_t n); size_t strlen(const char *s); int strcmp(const char *a,const char *b);
+#endif
