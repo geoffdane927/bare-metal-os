@@ -22,14 +22,14 @@ static void process_entry(void *arg){
     vm_space_activate(p->space);
     enter_user_mode(p->entry,p->user_stack);
 }
-int process_launch_demo(void){
+int process_launch(const char *path){
     process_t *p=kmalloc(sizeof(*p));
     if(!p)return -1;
     memset(p,0,sizeof(*p));
     p->space=vm_space_create();
     if(!p->space){kfree(p);return -1;}
     uint8_t image[2048];
-    int fd=vfs_open("/system/demo.elf",0);
+    int fd=vfs_open(path,0);
     if(fd<0){vm_space_destroy(p->space);kfree(p);return -1;}
     int image_size=vfs_read(fd,image,sizeof(image));
     vfs_close(fd);
@@ -52,6 +52,11 @@ int process_launch_demo(void){
     if(task_create("ELF User Process",process_entry,p,1)<0){
         vm_space_destroy(p->space);pmm_free_page(p->kernel_stack);kfree(p);return -1;
     }
-    log_info("Loaded /system/demo.elf into an isolated ring-3 process.");
+    serial_write("Loaded ");serial_write(path);log_info(" into an isolated ring-3 process.");
     return 0;
+}
+
+int process_launch_demo(void){
+    if(process_launch("/disk/demo.elf")==0)return 0;
+    return process_launch("/system/demo.elf");
 }
