@@ -41,10 +41,13 @@ static void task_trampoline(void){
     }
 }
 int task_create(const char *name,void(*entry)(void*),void *arg,uint32_t interval){
-    if(!entry||count>=MAX_TASKS)return -1;
+    if(!entry)return -1;
+    uint32_t slot=0;
+    while(slot<count&&tasks[slot].entry)slot++;
+    if(slot>=MAX_TASKS)return -1;
     void *stack=pmm_alloc_page();
     if(!stack)return -1;
-    task_t *t=&tasks[count];
+    task_t *t=&tasks[slot];
     memset(t,0,sizeof(*t));
     size_t i=0;while(name&&name[i]&&i<23){t->name[i]=name[i];i++;}t->name[i]=0;
     t->entry=entry;t->arg=arg;t->interval=interval?interval:1;t->next=timer_ticks();t->active=true;
@@ -55,7 +58,8 @@ int task_create(const char *name,void(*entry)(void*),void *arg,uint32_t interval
     for(int n=0;n<6;n++)initial[n]=0;
     initial[6]=(uint64_t)(uintptr_t)task_trampoline;
     t->saved_rsp=(uint64_t)(uintptr_t)initial;
-    return (int)count++;
+    if(slot==count)count++;
+    return (int)slot;
 }
 void task_set_kernel_stack_page(void *page){
     if(!current_task||!page)return;
