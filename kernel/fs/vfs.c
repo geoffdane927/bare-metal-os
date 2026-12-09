@@ -1,5 +1,6 @@
 #include "kernel.h"
 extern const uint8_t _binary_user_demo_elf_start[],_binary_user_demo_elf_end[];
+extern const uint8_t _binary_user_fault_demo_elf_start[],_binary_user_fault_demo_elf_end[];
 #define VFS_NAME_MAX 31
 #define VFS_PATH_MAX 127
 #define VFS_FILE_CAPACITY 2048
@@ -119,6 +120,23 @@ int vfs_read(int fd,void *buffer,size_t length){uint64_t flags=irq_save();int re
 int vfs_write(int fd,const void *buffer,size_t length){uint64_t flags=irq_save();int result=vfs_write_impl(fd,buffer,length);irq_restore(flags);return result;}
 void vfs_list(const char *path){uint64_t flags=irq_save();vfs_list_impl(path);irq_restore(flags);}
 
+static void install_embedded_elf(const char *ram_path,const char *disk_path,const uint8_t *start,const uint8_t *end){
+    size_t image_size=(size_t)(end-start);
+    if(image_size>VFS_FILE_CAPACITY)panic("Embedded user ELF exceeds RAM filesystem file limit");
+    int fd=vfs_open(ram_path,VFS_O_CREATE|VFS_O_TRUNC);
+    if(fd<0||vfs_write(fd,start,image_size)!=(int)image_size)panic("Cannot install embedded ELF in RAM filesystem");
+    vfs_close(fd);
+    fd=vfs_open(disk_path,0);
+    if(fd>=0){vfs_close(fd);return;}
+    fd=vfs_open(disk_path,VFS_O_CREATE);
+    if(fd>=0){
+        if(vfs_write(fd,start,image_size)!=(int)image_size)panic("Cannot persist embedded ELF");
+        vfs_close(fd);
+        serial_write("Installed ");serial_write(disk_path);serial_write(" on persistent storage.\n");
+    }else{
+        serial_write("Persistent ELF unavailable; using RAM copy: ");serial_write(ram_path);serial_putc('\n');
+    }
+}
 void vfs_init(void){
     memset(&root,0,sizeof(root));memset(descriptors,0,sizeof(descriptors));
     root.name[0]='/';root.name[1]=0;root.type=VFS_DIRECTORY;
@@ -128,17 +146,7 @@ void vfs_init(void){
     static const char welcome[]="Welcome to NovaOS. This is the in-memory filesystem.\n";
     if(vfs_write(fd,welcome,sizeof(welcome)-1)<0)panic("Cannot write RAM filesystem message");
     vfs_close(fd);
-    size_t elf_size=(size_t)(_binary_user_demo_elf_end-_binary_user_demo_elf_start);
-    if(elf_size>VFS_FILE_CAPACITY)panic("Embedded user ELF exceeds RAM filesystem file limit");
-    fd=vfs_open("/system/demo.elf",VFS_O_CREATE|VFS_O_TRUNC);
-    if(fd<0||vfs_write(fd,_binary_user_demo_elf_start,elf_size)!=(int)elf_size)panic("Cannot install demo ELF in RAM filesystem");
-    vfs_close(fd);
-    fd=vfs_open("/disk/demo.elf",0);
-    if(fd>=0){vfs_close(fd);}
-    else{
-        fd=vfs_open("/disk/demo.elf",VFS_O_CREATE);
-        if(fd>=0){if(vfs_write(fd,_binary_user_demo_elf_start,elf_size)!=(int)elf_size)panic("Cannot persist demo ELF");vfs_close(fd);log_info("Installed /disk/demo.elf on persistent storage.");}
-        else log_warn("Persistent demo ELF unavailable; using RAM copy.");
-    }
+    install_embedded_elf("/system/demo.elf","/disk/demo.elf",_binary_user_demo_elf_start,_binary_user_demo_elf_end);
+    install_embedded_elf("/system/fault.elf","/disk/fault.elf",_binary_user_fault_demo_elf_start,_binary_user_fault_demo_elf_end);
     log_info("VFS initialized with RAM filesystem and persistent disk mount.");
 }
