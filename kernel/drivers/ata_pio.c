@@ -68,7 +68,9 @@ void ata_init(void){
     uint8_t status=inb(ATA_STATUS);
     if(!status||status==0xff||ata_wait(true)!=0){log_warn("Primary ATA master not detected.");return;}
     for(uint32_t i=0;i<256;i++)identify[i]=inw(ATA_DATA);
+    if(!(identify[49]&(1u<<9))){log_warn("Primary ATA device does not support LBA.");return;}
     uint64_t sectors=(uint64_t)identify[60]|((uint64_t)identify[61]<<16);
+    if(sectors>0x10000000ULL)sectors=0x10000000ULL;
     if(!sectors){log_warn("Primary ATA device has no LBA28 capacity.");return;}
     memset(&primary_master,0,sizeof(primary_master));
     memcpy(primary_master.name,"hda",4);
