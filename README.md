@@ -1,37 +1,33 @@
 # NovaOS
 
-NovaOS is an original x86-64 hobby operating system. This repository currently contains the **kernel foundation**; the graphical desktop is a later milestone.
+NovaOS is an original x86-64 hobby operating system. This repository is building a modular kernel first; the graphical desktop and end-user applications are later milestones.
 
-## Kernel milestone
+## Kernel foundation
 
-- Limine boot protocol with BIOS and UEFI ISO layout
-- x86-64 freestanding C kernel
-- COM1 serial diagnostics and a framebuffer splash
-- Limine memory-map inspection and a page-aligned physical bump allocator
-- Page-backed kernel bump heap
-- IDT, legacy PIC remapping, and PIT timer interrupt
-- Timer-paced cooperative background-task scheduler
-- Built-in application registry and launch API
-- Panic handling and freestanding utility routines
+- Limine boot protocol and BIOS/UEFI bootable ISO
+- x86-64 freestanding C and assembly kernel
+- COM1 serial diagnostics and framebuffer splash
+- CPU exception gates for vectors 0–31 with register/error/RIP diagnostics
+- IDT and legacy PIC remapping; PIT timer interrupt
+- Limine memory-map and HHDM integration
+- Physical frame allocator with a bitmap, allocation and free
+- Page-backed kernel heap with reusable blocks and free
+- Cooperative timer-paced background-task scheduler
+- Built-in app registry and sample background services
+- Panic path and freestanding utility routines
+- GitHub Actions builds the kernel and bootable ISO
 
-### Application and task model
+### Applications and tasks
 
-The current application framework launches trusted built-in kernel callbacks as scheduled tasks. It demonstrates multiple background services and the app registry, but it is **not** a sandbox and does not yet load arbitrary ELF binaries or provide ring-3 process isolation. Those require page-table management, per-process address spaces, context switching, syscall entry, and an executable loader. See [docs/KERNEL_DESIGN.md](docs/KERNEL_DESIGN.md).
-
-Callbacks run in kernel mode and must return quickly. This is an early development kernel, not a secure or production operating system.
+The built-in app framework currently launches trusted kernel callbacks as scheduled tasks. This is useful for testing the scheduler and service architecture, but it is **not** a sandbox and does not yet load arbitrary ELF binaries or provide ring-3 process isolation. Kernel callbacks must return quickly and must never block waiting for user input.
 
 ## Build on Windows 10/11
 
-The recommended Windows route is WSL2 with Ubuntu. Open an Ubuntu terminal and install the dependencies:
+The recommended Windows route is WSL2 with Ubuntu. In an Ubuntu terminal:
 
 ```sh
 sudo apt update
 sudo apt install -y build-essential gcc-x86-64-linux-gnu binutils-x86-64-linux-gnu xorriso git qemu-system-x86
-```
-
-Clone the repository in WSL2, then build and boot:
-
-```sh
 git clone https://github.com/geoffdane927/bare-metal-os.git
 cd bare-metal-os
 make CROSS=x86_64-linux-gnu- toolchain-check
@@ -39,34 +35,32 @@ make CROSS=x86_64-linux-gnu-
 make CROSS=x86_64-linux-gnu- run
 ```
 
-The first ISO build downloads the Limine binary bootloader source and builds its host utility. The build creates `build/novaos.iso`; QEMU opens it as a virtual CD. Serial kernel logs appear in the terminal.
+The first ISO build downloads and builds the Limine binary bootloader. The ISO is written to `build/novaos.iso`; QEMU boots it as a virtual CD and kernel logs appear in the terminal.
 
-If you already have an `x86_64-elf-` GCC/binutils cross-toolchain, simply run `make` and `make run`.
+## Project layout
 
-## Run in QEMU manually
-
-```sh
-qemu-system-x86_64 -M q35 -m 512M -cdrom build/novaos.iso -serial stdio -no-reboot -no-shutdown
-```
-
-## Layout
-
-- `kernel/boot/` — Limine requests and boot handoff
-- `kernel/arch/x86_64/` — CPU setup, IDT, PIC, and PIT
+- `kernel/boot/` — bootloader requests and handoff
+- `kernel/arch/x86_64/` — CPU setup, exception stubs, IDT, PIC, PIT
 - `kernel/drivers/` — serial and framebuffer
 - `kernel/mm/` — physical frame allocator and kernel heap
-- `kernel/core/` — kernel entry, logging, panic, and utility routines
-- `kernel/task/` — cooperative task scheduler
-- `kernel/apps/` — built-in app registry and sample background services
+- `kernel/core/` — kernel entry, logging, panic, utility routines
+- `kernel/task/` — task scheduler
+- `kernel/apps/` — built-in app registry and sample services
 - `include/` — shared kernel interfaces
-- `docs/` — kernel architecture and roadmap
+- `docs/` — design notes and roadmap
 
-## Current limitations
+## What is not implemented yet
 
-No disk/filesystem driver, keyboard driver, network stack, USB, SMP, preemptive context switching, ring-3 user mode, ELF loader, or desktop shell is included yet. The physical allocator and heap are bump allocators and do not free memory. The interrupt table currently installs the PIT IRQ handler; CPU exception handlers are a next-step hardening task.
+This is a functioning *kernel foundation*, not yet a complete general-purpose OS kernel. The next major kernel milestones are:
 
-**Do not install this on physical hardware yet.** Test it in QEMU first. Physical boot support and hardware-driver coverage come later.
+1. GDT/TSS setup, double-fault IST stack, and robust exception recovery.
+2. Virtual-memory manager and controlled page-table operations.
+3. Preemptive task switching with per-task kernel stacks and scheduler state.
+4. Ring-3 user processes, syscall entry, and process isolation.
+5. VFS, disk drivers, and an ELF64 executable loader.
+6. Keyboard/input drivers, console terminal, and device abstractions.
+7. SMP support, inter-process communication, and resource cleanup.
 
-## License
+No disk/filesystem, keyboard driver, network stack, USB, SMP, ring-3 user mode, ELF loader, or desktop shell is included yet. The heap allocator currently handles individual allocations up to one page; large-object allocation and block coalescing are future improvements.
 
-Kernel code: MIT. Limine retains its upstream license in the downloaded `vendor/limine/` directory.
+**Do not install this on physical hardware.** Test in QEMU until hardware support, memory protection, and recovery paths are substantially more complete.
