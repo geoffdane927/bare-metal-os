@@ -42,6 +42,7 @@ iso: build/kernel.elf limine
 	xorriso -as mkisofs -R -r -J -b boot/limine/limine-bios-cd.bin -no-emul-boot -boot-load-size 4 -boot-info-table --efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image --protective-msdos-label build/iso_root -o build/novaos.iso
 	vendor/limine/limine bios-install build/novaos.iso
 run: iso
-	qemu-system-x86_64 -M q35 -m 512M -cdrom build/novaos.iso -serial stdio -no-reboot -no-shutdown
+	@test -f build/novaos-disk.img || truncate -s 16M build/novaos-disk.img
+	qemu-system-x86_64 -M pc -m 512M -cdrom build/novaos.iso -drive file=build/novaos-disk.img,format=raw,if=ide,index=0 -serial stdio -no-reboot -no-shutdown
 clean:
 	rm -rf build
