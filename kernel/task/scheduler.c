@@ -143,10 +143,10 @@ static void task_print_number(uint64_t value){
 }
 void task_list(void){
     uint64_t flags=save_and_disable_interrupts();
-    serial_write("PID STATE NAME\\n");
+    serial_write("PID STATE NAME\n");
     for(uint32_t i=0;i<count;i++)if(tasks[i].entry){
         task_print_number(i);serial_write(tasks[i].active?" RUNNABLE ":" EXITING ");
-        serial_write(tasks[i].name);serial_putc('\\n');
+        serial_write(tasks[i].name);serial_putc('\n');
     }
     restore_interrupts(flags);
 }
