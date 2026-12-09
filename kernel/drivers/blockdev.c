@@ -35,11 +35,23 @@ void blockdev_self_test(void){
     block_device_t *device=blockdev_get("hda");
     if(!device){log_warn("No ATA block device detected; persistent disk unavailable.");return;}
     if(device->sector_size!=512||device->sector_count<=16){log_warn("Disk geometry is unsupported for the sector self-test.");return;}
+    uint8_t superblock[512];
+    if(blockdev_read(device,0,1,superblock)!=0){log_warn("Cannot inspect disk before self-test.");return;}
+    bool blank=true;
+    for(size_t i=0;i<sizeof(superblock);i++)if(superblock[i]){blank=false;break;}
+    static const char novafs_magic[7]="NOVAFS1";
+    if(!blank){
+        if(memcmp(superblock,novafs_magic,sizeof(novafs_magic))==0)
+            log_info("Existing NovaFS disk found; skipping destructive block self-test.");
+        else
+            log_warn("Unknown disk format found; skipping destructive block self-test.");
+        return;
+    }
     uint8_t written[512],readback[512];
     for(size_t i=0;i<sizeof(written);i++)written[i]=(uint8_t)(i*37U+0x5aU);
     if(blockdev_write(device,device->sector_count-1,1,written)!=0||blockdev_read(device,device->sector_count-1,1,readback)!=0)
         panic("ATA block device read/write self-test I/O failed");
     if(memcmp(written,readback,sizeof(written))!=0)
         panic("ATA block device read/write self-test mismatch");
-    log_info("ATA block device sector read/write self-test passed (last sector reserved).");
+    log_info("ATA block device sector read/write self-test passed (blank disk; final sector reserved).");
 }
