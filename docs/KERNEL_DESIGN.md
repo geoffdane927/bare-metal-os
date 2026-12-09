@@ -29,7 +29,7 @@ The kernel is a freestanding x86-64 image loaded by Limine. Limine supplies the 
 
 ### Tasks and built-in apps
 
-- `kernel/task/scheduler.c` is a cooperative timer-paced callback scheduler.
+- `kernel/task/scheduler.c` is a stackful cooperative timer-paced scheduler. Each task owns a physical-page-backed kernel stack; `context_switch.S` saves/restores callee-saved registers and stack pointers, and tasks can yield with `task_yield()`. It is not yet preemptive.
 - `kernel/apps/` contains a small registry used to launch built-in kernel services.
 - Tasks execute in the same privileged address space. They are not processes and have no independent address spaces, stacks, permissions, or crash isolation.
 
