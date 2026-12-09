@@ -31,7 +31,7 @@ void gdt_init(void); void tss_set_rsp0(uint64_t stack_top);
 bool cpu_nx_enabled(void); void cpu_init(void); void interrupts_init(void); void timer_init(uint32_t hz); uint64_t timer_ticks(void);
 void scheduler_init(void); void task_yield(void); void task_set_kernel_stack_page(void *page); void task_set_cleanup(void (*cleanup)(void *),void *arg); void task_exit_current(void) __attribute__((noreturn)); int task_create(const char *name,void (*entry)(void *),void *arg,uint32_t interval); void scheduler_run_once(void); void scheduler_preempt(void);
 void task_set_address_space(vm_space_t *space); vm_space_t *task_current_address_space(void); int process_launch_demo(void);
-void vfs_init(void); int vfs_open(const char *path,uint32_t flags); int vfs_close(int fd); int vfs_read(int fd,void *buffer,size_t length); int vfs_write(int fd,const void *buffer,size_t length); void vfs_list(const char *path);
+int elf_load(vm_space_t *space,const void *image,size_t image_size,uint64_t *entry_out);\nvoid vfs_init(void); int vfs_open(const char *path,uint32_t flags); int vfs_close(int fd); int vfs_read(int fd,void *buffer,size_t length); int vfs_write(int fd,const void *buffer,size_t length); void vfs_list(const char *path);
 void apps_init(void); int app_launch(const char *name); void app_list(void);
 void *memset(void *d,int c,size_t n); void *memcpy(void *d,const void *s,size_t n); size_t strlen(const char *s); int strcmp(const char *a,const char *b);
 #endif
