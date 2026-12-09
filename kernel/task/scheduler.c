@@ -15,6 +15,7 @@ typedef struct {
     void (*cleanup)(void *);
     void *cleanup_arg;
     vm_space_t *space;
+    int fds[16];
 } task_t;
 static task_t tasks[MAX_TASKS];
 static uint32_t count;
@@ -50,6 +51,7 @@ int task_create(const char *name,void(*entry)(void*),void *arg,uint32_t interval
     if(!stack){restore_interrupts(flags);return -1;}
     task_t *t=&tasks[slot];
     memset(t,0,sizeof(*t));
+    for(int fd=0;fd<16;fd++)t->fds[fd]=-1;
     size_t i=0;while(name&&name[i]&&i<23){t->name[i]=name[i];i++;}t->name[i]=0;
     t->entry=entry;t->arg=arg;t->interval=interval?interval:1;t->next=timer_ticks();
     t->stack_page=stack;
@@ -69,6 +71,9 @@ void task_set_kernel_stack_page(void *page){
     current_task->kernel_stack_page=page;
     current_task->kernel_stack_top=((uint64_t)(uintptr_t)page+PAGE_SIZE)&~15ULL;
 }
+int task_fd_allocate(int kernel_fd){if(!current_task||kernel_fd<0)return -1;for(int fd=3;fd<16;fd++)if(current_task->fds[fd]<0){current_task->fds[fd]=kernel_fd;return fd;}return -1;}
+int task_fd_get(int fd){return current_task&&fd>=3&&fd<16?current_task->fds[fd]:-1;}
+int task_fd_close(int fd){if(!current_task||fd<3||fd>=16)return -1;int value=current_task->fds[fd];current_task->fds[fd]=-1;return value;}
 void task_set_address_space(vm_space_t *space){if(current_task)current_task->space=space;}
 vm_space_t *task_current_address_space(void){return current_task?current_task->space:0;}
 void task_set_cleanup(void(*cleanup)(void*),void *arg){
@@ -122,6 +127,7 @@ void scheduler_run_once(void){
             tss_set_rsp0(scheduler_stack_rsp);
             current_task=0;
             if(!t->active){
+                for(int fd=3;fd<16;fd++)if(t->fds[fd]>=0){vfs_close(t->fds[fd]);t->fds[fd]=-1;}
                 if(t->cleanup)t->cleanup(t->cleanup_arg);
                 if(t->stack_page)pmm_free_page(t->stack_page);
                 memset(t,0,sizeof(*t));
