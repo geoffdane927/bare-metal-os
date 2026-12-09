@@ -8,6 +8,11 @@ static uint64_t hhdm_base, free_pages, total_pages, search_hint;
 static inline bool bit_used(uint64_t p){return (frame_bitmap[p>>3]&bit_masks[p&7])!=0;}
 static inline void set_used(uint64_t p){frame_bitmap[p>>3]|=bit_masks[p&7];}
 static inline void set_free(uint64_t p){frame_bitmap[p>>3]&=(uint8_t)~bit_masks[p&7];}
+static uint8_t count_bits(uint8_t v){
+    v=(uint8_t)((v&0x55)+((v>>1)&0x55));
+    v=(uint8_t)((v&0x33)+((v>>2)&0x33));
+    return (uint8_t)((v+(v>>4))&0x0f);
+}
 void pmm_init(struct limine_memmap_response *map,uint64_t hhdm){
     hhdm_base=hhdm;
     if(!map||!hhdm)panic("Limine memory map or HHDM missing");
@@ -19,8 +24,22 @@ void pmm_init(struct limine_memmap_response *map,uint64_t hhdm){
         uint64_t first=(e->base+PAGE_SIZE-1)/PAGE_SIZE;
         uint64_t last=(e->base+e->length)/PAGE_SIZE;
         if(last>PMM_MAX_PAGES)last=PMM_MAX_PAGES;
+        if(first<256)first=256;
         if(first>=last)continue;
-        for(uint64_t p=first;p<last;p++){if(p>=256&&!((p>>3)>=PMM_BITMAP_BYTES)) {if(bit_used(p)){set_free(p);free_pages++;total_pages++;}}}
+        while(first<last&&(first&7)){
+            if(bit_used(first)){set_free(first);free_pages++;total_pages++;}
+            first++;
+        }
+        uint64_t full_end=last&~7ULL;
+        if(full_end<first)full_end=first;
+        for(uint64_t b=first>>3;b<(full_end>>3);b++){
+            uint8_t used=frame_bitmap[b];
+            uint8_t count=count_bits(used);
+            free_pages+=count;total_pages+=count;frame_bitmap[b]=0;
+        }
+        for(uint64_t p=full_end;p<last;p++){
+            if(bit_used(p)){set_free(p);free_pages++;total_pages++;}
+        }
     }
     if(!free_pages)panic("No usable physical frames below 8 GiB");
     log_info("Physical frame allocator ready (bitmap allocator with free support).");
@@ -33,10 +52,7 @@ void *pmm_alloc_page(void){
         for(uint64_t p=begin;p<end;p++)if(!bit_used(p)){
             set_used(p);free_pages--;search_hint=p+1;
             void *v=(void *)(uintptr_t)(hhdm_base+p*PAGE_SIZE);
-            serial_write("[pmm] zeroing allocated frame\\n");
-            memset(v,0,PAGE_SIZE);
-            serial_write("[pmm] frame cleared\\n");
-            return v;
+            memset(v,0,PAGE_SIZE);return v;
         }
     }
     return 0;
@@ -48,7 +64,7 @@ void pmm_free_page(void *page){
     uint64_t phys=v-hhdm_base;
     if((phys&(PAGE_SIZE-1))||phys>=PMM_MAX_PHYS)return;
     uint64_t p=phys/PAGE_SIZE;
-    if(p<256||bit_used(p)==false)return;
+    if(p<256||!bit_used(p))return;
     set_free(p);free_pages++;if(p<search_hint)search_hint=p;
 }
 uint64_t pmm_virt_to_phys(const void *ptr){uint64_t v=(uint64_t)(uintptr_t)ptr;return v>=hhdm_base?v-hhdm_base:0;}
