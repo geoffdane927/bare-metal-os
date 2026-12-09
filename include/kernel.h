@@ -18,7 +18,7 @@ extern void *isr_stub_table[32];
 void exception_dispatch(void *frame) __attribute__((noreturn));
 void pic_eoi(void); void keyboard_init(void); int keyboard_getchar(void);
 void keyboard_irq_handler(struct interrupt_frame *frame) __attribute__((interrupt));
-void serial_init(void); int serial_getchar(void); void serial_write(const char *s); void serial_putc(char c);
+void pci_init(void); size_t pci_device_count(void); void pci_list(void);\nvoid serial_init(void); int serial_getchar(void); void serial_write(const char *s); void serial_putc(char c);
 void log_info(const char *s); void log_warn(const char *s); void panic(const char *s) __attribute__((noreturn));
 void framebuffer_init(struct limine_framebuffer *fb); void framebuffer_splash(void);
 uint64_t pmm_virt_to_phys(const void *ptr); void pmm_free_phys_page(uint64_t phys);
