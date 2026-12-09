@@ -4,25 +4,26 @@ NovaOS is an original x86-64 hobby operating system. This repository is building
 
 ## Kernel foundation
 
-- Limine boot protocol and BIOS/UEFI bootable ISO
-- x86-64 freestanding C and assembly kernel
+- Limine BIOS/UEFI boot and bootable ISO
+- x86-64 freestanding C and assembly kernel, targeted at baseline x86-64 CPUs
 - COM1 serial diagnostics and framebuffer splash
-- Kernel-owned GDT and TSS, with a dedicated double-fault IST stack
-- CPU exception gates for vectors 0–31 with register/error/RIP diagnostics
-- IDT and legacy PIC remapping; PIT timer interrupt
-- PS/2 keyboard interrupt driver with a small character queue
-- Limine memory-map and HHDM integration
-- Physical frame allocator with a bitmap, allocation and free
-- Virtual-memory map, unmap, and address-translation API
-- Page-backed kernel heap with reusable blocks and free
-- Stackful cooperative timer-paced task scheduler with one kernel stack per task
-- Built-in app registry and sample background services
-- Panic path and freestanding utility routines
-- GitHub Actions builds the kernel and bootable ISO
+- Kernel-owned GDT and 64-bit TSS, with a dedicated double-fault IST stack
+- CPU exception gates for vectors 0–31 with diagnostic reporting
+- IDT, legacy PIC remapping, PIT timer, and PS/2 keyboard IRQ driver
+- Physical frame bitmap allocator with allocation and free
+- Kernel heap with reusable blocks and free
+- Virtual-memory mapping, translation, and per-process address spaces
+- NX page protection and CR0 write-protect support when available
+- Preemptive timer-driven scheduler, stackful task contexts, and per-task kernel stacks
+- Ring-3 user mode, validated `int 0x80` syscalls, and process cleanup
+- Built-in kernel services and a ring-3 test process
+- QEMU boot smoke test in GitHub Actions; successful runs upload a bootable ISO
 
-### Applications and tasks
+### Processes, tasks, and applications
 
-The built-in app framework currently launches trusted kernel callbacks as scheduled tasks. Each task has its own kernel stack and can cooperatively yield to the scheduler. This is useful for testing the scheduler and service architecture, but it is **not** a sandbox and does not yet load arbitrary ELF binaries or provide ring-3 process isolation. Kernel callbacks must return quickly and must never block waiting for user input.
+The scheduler can preempt kernel tasks and user processes. Each scheduled task has its own kernel stack. User processes receive separate lower-half page tables while sharing only the kernel's higher-half mappings. The initial syscall ABI supports serial write, yield, timer ticks, and exit.
+
+The built-in app registry still launches trusted kernel callbacks; those callbacks are not sandboxed. The ring-3 demo is a separate user-mode process that runs a small embedded test program. An ELF loader and general-purpose executable format are not implemented yet.
 
 ## Build on Windows 10/11
 
@@ -40,20 +41,31 @@ make CROSS=x86_64-linux-gnu- run
 
 The first ISO build downloads and builds the Limine binary bootloader. The ISO is written to `build/novaos.iso`; QEMU boots it as a virtual CD and kernel logs appear in the terminal.
 
+A successful GitHub Actions run also publishes a `NovaOS-bootable-ISO` artifact. Open the repository's **Actions** tab, select the latest successful **Kernel build**, and download the artifact.
+
 ## Project layout
 
 - `kernel/boot/` — bootloader requests and handoff
-- `kernel/arch/x86_64/` — CPU setup, GDT/TSS, exception stubs, IDT, PIC, PIT
+- `kernel/arch/x86_64/` — CPU setup, GDT/TSS, exception stubs, IDT, PIC, PIT, user-mode entry, syscall entry
 - `kernel/drivers/` — serial, framebuffer, and PS/2 keyboard
 - `kernel/mm/` — physical frames, virtual memory, and kernel heap
 - `kernel/core/` — kernel entry, logging, panic, utility routines
-- `kernel/task/` — task scheduler
+- `kernel/task/` — context switching, scheduler, syscall dispatcher, process demo
 - `kernel/apps/` — built-in app registry and sample services
 - `include/` — shared kernel interfaces
 - `docs/` — design notes and roadmap
 
-## What is not implemented yet
+## Remaining kernel milestones
 
-This is a functioning *kernel foundation*, not yet a complete general-purpose OS kernel. The next major milestones are preemptive context switching with per-task stacks, process address spaces, ring-3 entry and syscall handling, user-copy validation, a VFS, block-device and disk drivers, an ELF64 loader, networking, SMP, and IPC. The virtual-memory manager currently attaches to Limine's active page tables and can map previously unused 4 KiB virtual regions; it does not yet clone address spaces or split existing huge pages. The heap allocator currently handles individual allocations up to one page; large-object allocation and block coalescing are future improvements.
+This is now a boot-tested kernel with preemptive scheduling and a working ring-3 syscall demonstration, but it is not yet a complete general-purpose kernel. Remaining major work includes:
 
-**Do not install this on physical hardware.** Test in QEMU until hardware support, memory protection, and recovery paths are substantially more complete.
+1. VFS, file descriptors, and a persistent filesystem.
+2. Block-device interface and disk driver.
+3. ELF64 loader, dynamic process creation, and executable loading from storage.
+4. More complete process lifecycle, IPC, synchronization, and resource limits.
+5. Broader input, PCI enumeration, USB, networking, and SMP.
+6. A kernel terminal and, later, the graphical desktop/window manager.
+
+The current user process is an embedded test blob, not a loaded ELF file. The kernel has no persistent disk filesystem, network stack, USB stack, SMP, or desktop shell yet.
+
+**Do not install this on physical hardware.** Continue testing in QEMU until storage, driver, and recovery paths are substantially more complete.
