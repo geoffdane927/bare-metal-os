@@ -14,7 +14,7 @@ jobs:
       - name: Inspect memory and heap routines
         run: |
           x86_64-linux-gnu-nm -n build/kernel.elf | grep -E 'heap_init|heap_add_page|pmm_alloc_page|kmain'
-          x86_64-linux-gnu-objdump -d -Mintel build/kernel.elf | grep -B12 -A28 -E '<heap_init>|<heap_add_page>'
+          x86_64-linux-gnu-objdump -d -Mintel build/kernel.elf | grep -B12 -A28 -E '<heap_init>|<heap_add_page>|<pmm_alloc_page>'
       - name: Create bootable ISO
         run: make iso CROSS=x86_64-linux-gnu-
       - name: QEMU boot smoke test
