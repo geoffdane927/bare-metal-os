@@ -16,8 +16,9 @@ jobs:
       - name: QEMU boot smoke test
         shell: bash
         run: |
+          truncate -s 16M build/novaos-disk.img
           set +e
-          timeout 10s qemu-system-x86_64 -M q35 -m 512M -cdrom build/novaos.iso -serial file:build/serial.log -display none -no-reboot -no-shutdown
+          timeout 10s qemu-system-x86_64 -M pc -m 512M -cdrom build/novaos.iso -drive file=build/novaos-disk.img,format=raw,if=ide,index=0 -serial file:build/serial.log -display none -no-reboot -no-shutdown
           result=$?
           set -e
           if [ "$result" -ne 124 ] && [ "$result" -ne 0 ]; then
@@ -26,6 +27,7 @@ jobs:
           fi
           cat build/serial.log
           grep -q "Kernel initialization complete" build/serial.log
+          grep -q "Block device registered: hda" build/serial.log
           grep -q "NovaOS ELF user process says hello!" build/serial.log
           grep -q "ELF loader + VFS readback passed!" build/serial.log
           grep -q "Ring-3 ELF process exited" build/serial.log
