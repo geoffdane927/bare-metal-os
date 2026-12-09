@@ -45,21 +45,28 @@ void syscall_dispatch(void *raw){
             path[i]=c;
         }
         if(!terminated){f->rax=failure();break;}
-        f->rax=(uint64_t)(int64_t)vfs_open(path,(uint32_t)f->rsi);
+        int kernel_fd=vfs_open(path,(uint32_t)f->rsi);
+        int user_fd=kernel_fd>=0?task_fd_allocate(kernel_fd):-1;
+        if(user_fd<0&&kernel_fd>=0)vfs_close(kernel_fd);
+        f->rax=(uint64_t)(int64_t)user_fd;
         break;
     }
-    case SYS_CLOSE:
-        f->rax=(uint64_t)(int64_t)vfs_close((int)f->rdi);break;
+    case SYS_CLOSE:{
+        int kernel_fd=task_fd_close((int)f->rdi);
+        f->rax=(uint64_t)(int64_t)(kernel_fd>=0?vfs_close(kernel_fd):-1);break;
+    }
     case SYS_FILE_READ:{
         uint64_t address=f->rsi,length=f->rdx;
-        if(!space||length>2048||address>=USER_LIMIT||!vm_space_access_ok(space,address,(size_t)length,true)){f->rax=failure();break;}
-        f->rax=(uint64_t)(int64_t)vfs_read((int)f->rdi,(void *)(uintptr_t)address,(size_t)length);
+        int kernel_fd=task_fd_get((int)f->rdi);
+        if(kernel_fd<0||!space||length>2048||address>=USER_LIMIT||!vm_space_access_ok(space,address,(size_t)length,true)){f->rax=failure();break;}
+        f->rax=(uint64_t)(int64_t)vfs_read(kernel_fd,(void *)(uintptr_t)address,(size_t)length);
         break;
     }
     case SYS_FILE_WRITE:{
         uint64_t address=f->rsi,length=f->rdx;
-        if(!space||length>2048||address>=USER_LIMIT||!vm_space_access_ok(space,address,(size_t)length,false)){f->rax=failure();break;}
-        f->rax=(uint64_t)(int64_t)vfs_write((int)f->rdi,(const void *)(uintptr_t)address,(size_t)length);
+        int kernel_fd=task_fd_get((int)f->rdi);
+        if(kernel_fd<0||!space||length>2048||address>=USER_LIMIT||!vm_space_access_ok(space,address,(size_t)length,false)){f->rax=failure();break;}
+        f->rax=(uint64_t)(int64_t)vfs_write(kernel_fd,(const void *)(uintptr_t)address,(size_t)length);
         break;
     }
     default:
