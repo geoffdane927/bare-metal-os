@@ -15,9 +15,9 @@ void kmain(void){
     interrupts_init();
     pci_init();
     ata_init();
+    blockdev_self_test();
     novafs_init(blockdev_get("hda"));
     heap_init();
-    blockdev_self_test();
     vm_self_test();
     vfs_init();
     vfs_list("/");
