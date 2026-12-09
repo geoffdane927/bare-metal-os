@@ -56,18 +56,18 @@ static vfs_node_t *create_node(vfs_node_t *parent,const char *name,uint8_t type)
     if(!parent->child)parent->child=n;else{vfs_node_t *tail=parent->child;while(tail->next)tail=tail->next;tail->next=n;}
     return n;
 }
-int vfs_mkdir(const char *path){
+static int vfs_mkdir_impl(const char *path){
     char name[VFS_NAME_MAX+1];vfs_node_t *parent=resolve_parent(path,name);
     if(!parent)return -1;
     if(find_child(parent,name))return -1;
     return create_node(parent,name,VFS_DIRECTORY)?0:-1;
 }
-int vfs_create_file(const char *path){
+static int vfs_create_file_impl(const char *path){
     char name[VFS_NAME_MAX+1];vfs_node_t *parent=resolve_parent(path,name);
     if(!parent)return -1;
     return create_node(parent,name,VFS_FILE)?0:-1;
 }
-int vfs_open(const char *path,uint32_t flags){
+static int vfs_open_impl(const char *path,uint32_t flags){
     if(path&&path[0]=='/'&&path[1]=='d'&&path[2]=='i'&&path[3]=='s'&&path[4]=='k'&&path[5]=='/'){
         int disk_fd=novafs_open(path+6,flags);if(disk_fd<0)return -1;
         for(int fd=3;fd<VFS_MAX_FDS;fd++)if(!descriptors[fd].used){memset(&descriptors[fd],0,sizeof(descriptors[fd]));descriptors[fd].used=true;descriptors[fd].disk=true;descriptors[fd].disk_fd=disk_fd;return fd;}
@@ -83,12 +83,12 @@ int vfs_open(const char *path,uint32_t flags){
     }
     return -1;
 }
-int vfs_close(int fd){
+static int vfs_close_impl(int fd){
     if(fd<3||fd>=VFS_MAX_FDS||!descriptors[fd].used)return -1;
     if(descriptors[fd].disk){int result=novafs_close(descriptors[fd].disk_fd);memset(&descriptors[fd],0,sizeof(descriptors[fd]));return result;}
     memset(&descriptors[fd],0,sizeof(descriptors[fd]));return 0;
 }
-int vfs_read(int fd,void *buffer,size_t length){
+static int vfs_read_impl(int fd,void *buffer,size_t length){
     if(fd<3||fd>=VFS_MAX_FDS||!descriptors[fd].used||!buffer)return -1;
     vfs_fd_t *f=&descriptors[fd];if(f->disk)return novafs_read(f->disk_fd,buffer,length);vfs_node_t *n=f->node;
     size_t remain=n->size>f->offset?n->size-f->offset:0;
@@ -96,7 +96,7 @@ int vfs_read(int fd,void *buffer,size_t length){
     if(length)memcpy(buffer,n->data+f->offset,length);
     f->offset+=length;return (int)length;
 }
-int vfs_write(int fd,const void *buffer,size_t length){
+static int vfs_write_impl(int fd,const void *buffer,size_t length){
     if(fd<3||fd>=VFS_MAX_FDS||!descriptors[fd].used||(!buffer&&length))return -1;
     vfs_fd_t *f=&descriptors[fd];if(f->disk)return novafs_write(f->disk_fd,buffer,length);vfs_node_t *n=f->node;
     if(length>VFS_FILE_CAPACITY-f->offset)return -1;
@@ -104,12 +104,21 @@ int vfs_write(int fd,const void *buffer,size_t length){
     if(length)memcpy(n->data+f->offset,buffer,length);
     f->offset+=length;if(f->offset>n->size)n->size=f->offset;return (int)length;
 }
-void vfs_list(const char *path){
+static void vfs_list_impl(const char *path){
     if(path&&strcmp(path,"/disk")==0){novafs_list();return;}
     vfs_node_t *dir=resolve(path);if(!dir||dir->type!=VFS_DIRECTORY){serial_write("not a directory\n");return;}
     for(vfs_node_t *n=dir->child;n;n=n->next){serial_write(n->name);if(n->type==VFS_DIRECTORY)serial_putc('/');serial_putc(' ');}
     serial_putc('\n');
 }
+
+int vfs_mkdir(const char *path){uint64_t flags=irq_save();int result=vfs_mkdir_impl(path);irq_restore(flags);return result;}
+int vfs_create_file(const char *path){uint64_t flags=irq_save();int result=vfs_create_file_impl(path);irq_restore(flags);return result;}
+int vfs_open(const char *path,uint32_t flags_arg){uint64_t flags=irq_save();int result=vfs_open_impl(path,flags_arg);irq_restore(flags);return result;}
+int vfs_close(int fd){uint64_t flags=irq_save();int result=vfs_close_impl(fd);irq_restore(flags);return result;}
+int vfs_read(int fd,void *buffer,size_t length){uint64_t flags=irq_save();int result=vfs_read_impl(fd,buffer,length);irq_restore(flags);return result;}
+int vfs_write(int fd,const void *buffer,size_t length){uint64_t flags=irq_save();int result=vfs_write_impl(fd,buffer,length);irq_restore(flags);return result;}
+void vfs_list(const char *path){uint64_t flags=irq_save();vfs_list_impl(path);irq_restore(flags);}
+
 void vfs_init(void){
     memset(&root,0,sizeof(root));memset(descriptors,0,sizeof(descriptors));
     root.name[0]='/';root.name[1]=0;root.type=VFS_DIRECTORY;
