@@ -8,7 +8,7 @@ static void print_number(uint64_t value){
 }
 static void prompt(void){serial_write("nova:/# ");}
 static void command_help(void){
-    serial_write("Commands: help, ls [path], cat <path>, touch <path>, mkdir <path>, write <path> <text>, apps, mem, uptime, clear\n");
+    serial_write("Commands: help, ls [path], cat <path>, touch <path>, mkdir <path>, write <path> <text>, apps, run <app>, mem, uptime, pci, clear\n");
 }
 static void execute(char *input){
     char *arg=input;while(*arg&&*arg!=' ')arg++;
@@ -41,6 +41,12 @@ static void execute(char *input){
         serial_write(n>=0?"written\n":"write failed\n");return;
     }
     if(strcmp(input,"apps")==0){app_list();return;}
+    if(strcmp(input,"run")==0){
+        if(!*arg){serial_write("usage: run <app name>\n");return;}
+        if(app_launch(arg)!=0)serial_write("app launch failed\n");
+        return;
+    }
+    if(strcmp(input,"pci")==0){pci_list();return;}
     if(strcmp(input,"mem")==0){
         serial_write("Physical pages: ");print_number(pmm_pages_total());
         serial_write(" total, ");print_number(pmm_pages_free());serial_write(" free\n");return;
@@ -57,16 +63,18 @@ void shell_init(void){
     serial_write("\nNovaOS terminal. Type 'help' for commands.\n");
     prompt();
 }
+static void handle_character(int c){
+    if(c=='\r'||c=='\n'){
+        serial_putc('\n');line[line_length]=0;execute(line);
+        line_length=0;memset(line,0,sizeof(line));prompt();
+    }else if(c==8||c==127){
+        if(line_length){line[--line_length]=0;serial_write("\b \b");}
+    }else if(c>=32&&c<127&&line_length<sizeof(line)-1){
+        line[line_length++]=(char)c;serial_putc((char)c);
+    }
+}
 void shell_poll(void){
     int c;
-    while((c=keyboard_getchar())>=0){
-        if(c=='\r'||c=='\n'){
-            serial_putc('\n');line[line_length]=0;execute(line);
-            line_length=0;memset(line,0,sizeof(line));prompt();
-        }else if(c==8||c==127){
-            if(line_length){line[--line_length]=0;serial_write("\b \b");}
-        }else if(c>=32&&c<127&&line_length<sizeof(line)-1){
-            line[line_length++]=(char)c;serial_putc((char)c);
-        }
-    }
+    while((c=serial_getchar())>=0)handle_character(c);
+    while((c=keyboard_getchar())>=0)handle_character(c);
 }
