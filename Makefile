@@ -6,7 +6,8 @@ ASFLAGS := -m64 -march=x86-64 -mtune=generic -ffreestanding -fno-pic -fno-pie -m
 LDFLAGS := -nostdlib -z max-page-size=0x1000 -T linker.ld
 SOURCES := $(shell find kernel -name '*.c')
 ASM_SOURCES := $(shell find kernel -name '*.S')
-OBJECTS := $(patsubst kernel/%.c,build/%.o,$(SOURCES)) $(patsubst kernel/%.S,build/%.asm.o,$(ASM_SOURCES))
+USER_OBJECTS := build/user_demo_blob.o
+OBJECTS := $(patsubst kernel/%.c,build/%.o,$(SOURCES)) $(patsubst kernel/%.S,build/%.asm.o,$(ASM_SOURCES)) $(USER_OBJECTS)
 .PHONY: all clean iso run toolchain-check limine
 all: iso
 toolchain-check:
@@ -19,6 +20,13 @@ build/%.o: kernel/%.c
 build/%.asm.o: kernel/%.S
 	@mkdir -p $(dir $@)
 	$(CC) $(ASFLAGS) -c $< -o $@
+build/user_demo.o: user/demo.S
+	@mkdir -p $(dir $@)
+	$(CC) $(ASFLAGS) -c $< -o $@
+build/user_demo.elf: build/user_demo.o user/linker.ld
+	$(LD) -nostdlib -z max-page-size=0x1000 -T user/linker.ld -o $@ $<
+build/user_demo_blob.o: build/user_demo.elf
+	cd build && $(LD) -r -b binary user_demo.elf -o user_demo_blob.o
 build/kernel.elf: $(OBJECTS) linker.ld
 	$(LD) $(LDFLAGS) -o $@ $(OBJECTS)
 limine:
