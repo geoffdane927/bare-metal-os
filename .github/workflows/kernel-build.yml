@@ -33,6 +33,17 @@ jobs:
           grep -q "NovaOS ELF user process says hello!" build/serial.log
           grep -q "ELF loader + VFS readback passed!" build/serial.log
           grep -q "Ring-3 ELF process exited" build/serial.log
+          set +e
+          timeout 5s qemu-system-x86_64 -M pc -m 512M -cdrom build/novaos.iso -drive file=build/novaos-disk.img,format=raw,if=ide,index=0 -serial file:build/serial-second.log -display none -no-reboot -no-shutdown
+          result=$?
+          set -e
+          if [ "$result" -ne 124 ] && [ "$result" -ne 0 ]; then
+            echo "Second QEMU boot exited unexpectedly: $result"
+            exit "$result"
+          fi
+          cat build/serial-second.log
+          grep -q "NovaFS recovered existing filesystem from disk" build/serial-second.log
+          grep -q "ELF loader + VFS readback passed!" build/serial-second.log
       - name: Upload bootable ISO
         uses: actions/upload-artifact@v4
         with:
