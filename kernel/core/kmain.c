@@ -13,7 +13,8 @@ void kmain(void){
     cpu_init();
     gdt_init();
     interrupts_init();
-    heap_init();\n    vm_self_test();
+    heap_init();
+    vm_self_test();
     keyboard_init();
     timer_init(100);
     scheduler_init();
