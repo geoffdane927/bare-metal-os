@@ -9,16 +9,15 @@ struct syscall_frame {
     uint64_t rsi,rdi,rbp,rdx,rcx,rbx,rax;
     uint64_t rip,cs,rflags,rsp,ss;
 };
-static vm_space_t *current_space;
-void syscall_set_current_space(vm_space_t *space){current_space=space;}
 void syscall_dispatch(void *raw){
     struct syscall_frame *f=(struct syscall_frame *)raw;
     switch(f->rax){
     case SYS_WRITE:{
         uint64_t address=f->rdi,length=f->rsi;
-        if(!current_space||length>256||address>=USER_LIMIT||address+length<address||address+length>USER_LIMIT){f->rax=(uint64_t)-1;break;}
+        vm_space_t *space=task_current_address_space();
+        if(!space||length>256||address>=USER_LIMIT||address+length<address||address+length>USER_LIMIT){f->rax=(uint64_t)-1;break;}
         bool valid=true;
-        for(uint64_t i=0;i<length;i++)if(!vm_space_translate(current_space,address+i)){valid=false;break;}
+        for(uint64_t i=0;i<length;i++)if(!vm_space_translate(space,address+i)){valid=false;break;}
         if(!valid){f->rax=(uint64_t)-1;break;}
         for(uint64_t i=0;i<length;i++)serial_putc(*(volatile const char *)(uintptr_t)(address+i));
         f->rax=length;
