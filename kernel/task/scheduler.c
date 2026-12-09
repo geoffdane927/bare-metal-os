@@ -136,3 +136,17 @@ void scheduler_run_once(void){
     }
     __asm__ volatile("sti":::"memory");
 }
+
+static void task_print_number(uint64_t value){
+    char digits[24];size_t n=0;do{digits[n++]=(char)('0'+value%10);value/=10;}while(value&&n<sizeof(digits));
+    while(n)serial_putc(digits[--n]);
+}
+void task_list(void){
+    uint64_t flags=save_and_disable_interrupts();
+    serial_write("PID STATE NAME\\n");
+    for(uint32_t i=0;i<count;i++)if(tasks[i].entry){
+        task_print_number(i);serial_write(tasks[i].active?" RUNNABLE ":" EXITING ");
+        serial_write(tasks[i].name);serial_putc('\\n');
+    }
+    restore_interrupts(flags);
+}
