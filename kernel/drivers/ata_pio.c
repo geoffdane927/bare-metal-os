@@ -77,6 +77,7 @@ void ata_init(void){
     if(blockdev_register(&primary_master)==0){
         serial_write("ATA PIO primary master: ");serial_write("LBA28 sectors=");
         char digits[24];size_t n=0;do{digits[n++]=(char)('0'+sectors%10);sectors/=10;}while(sectors&&n<sizeof(digits));
-        while(n)serial_putc(digits[--n]);serial_putc('\n');
+        while(n){serial_putc(digits[--n]);}
+        serial_putc('\n');
     }
 }
