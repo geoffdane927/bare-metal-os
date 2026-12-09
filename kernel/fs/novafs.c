@@ -50,11 +50,29 @@ static int format_disk(void){
 static int mount_disk(void){
     novafs_super_t sb;
     if(blockdev_read(disk,0,1,&sb)!=0)return -1;
+    bool blank=true;
+    const uint8_t *raw=(const uint8_t *)&sb;
+    for(size_t i=0;i<sizeof(sb);i++)if(raw[i]){blank=false;break;}
+    if(blank)return 1;
     if(sb.magic[0]!='N'||sb.magic[1]!='O'||sb.magic[2]!='V'||sb.magic[3]!='A'||sb.magic[4]!='F'||sb.magic[5]!='S'||sb.magic[6]!='1')return -1;
-    if(sb.version!=1||sb.sector_size!=512||sb.total_sectors>total_sectors||sb.bitmap_start!=1||sb.bitmap_sectors!=NOVAFS_BITMAP_SECTORS||sb.inode_start!=9||sb.inode_sectors!=NOVAFS_INODE_SECTORS||sb.data_start!=17||sb.root_inode!=0)return -1;
+    if(sb.version!=1||sb.sector_size!=512||sb.total_sectors<17+NOVAFS_FILE_SECTORS||sb.total_sectors>total_sectors||sb.bitmap_start!=1||sb.bitmap_sectors!=NOVAFS_BITMAP_SECTORS||sb.inode_start!=9||sb.inode_sectors!=NOVAFS_INODE_SECTORS||sb.data_start!=17||sb.root_inode!=0)return -1;
     total_sectors=sb.total_sectors;
     if(blockdev_read(disk,1,NOVAFS_BITMAP_SECTORS,bitmap)!=0||blockdev_read(disk,9,NOVAFS_INODE_SECTORS,inodes)!=0)return -1;
     if(!inodes[0].used||inodes[0].type!=2)return -1;
+    for(uint32_t i=0;i<17;i++)if(!bit_used(i))return -1;
+    for(uint16_t i=1;i<NOVAFS_INODE_COUNT;i++){
+        novafs_inode_t *node=&inodes[i];
+        if(!node->used)continue;
+        if(node->type!=1||node->parent!=0||node->size>NOVAFS_FILE_CAPACITY||
+           node->sector_count!=NOVAFS_FILE_SECTORS||node->start_sector<17||
+           node->start_sector+node->sector_count>total_sectors-1)return -1;
+        size_t name_length=0;
+        while(name_length<sizeof(node->name)&&node->name[name_length])name_length++;
+        if(!name_length||name_length==sizeof(node->name))return -1;
+        for(size_t n=0;n<name_length;n++)if(node->name[n]=='/')return -1;
+        for(uint16_t j=1;j<i;j++)if(inodes[j].used&&strcmp(inodes[j].name,node->name)==0)return -1;
+        for(uint32_t s=0;s<node->sector_count;s++)if(!bit_used(node->start_sector+s))return -1;
+    }
     bit_set(total_sectors-1);
     if(save_metadata()!=0)return -1;
     return 0;
@@ -64,8 +82,14 @@ void novafs_init(block_device_t *device){
     if(!device||device->sector_size!=512){log_warn("NovaFS: no compatible block device; /disk is unavailable.");return;}
     disk=device;total_sectors=(uint32_t)(device->sector_count<NOVAFS_MAX_SECTORS?device->sector_count:NOVAFS_MAX_SECTORS);
     if(total_sectors<17+NOVAFS_FILE_SECTORS){log_warn("NovaFS: disk is too small.");disk=0;return;}
-    bool recovered=mount_disk()==0;
-    if(!recovered&&format_disk()!=0){log_warn("NovaFS: mount and format failed.");disk=0;return;}
+    int mount_result=mount_disk();
+    bool recovered=mount_result==0;
+    if(mount_result>0){
+        if(format_disk()!=0){log_warn("NovaFS: initial format failed.");disk=0;return;}
+    }else if(mount_result<0){
+        log_warn("NovaFS: disk contains an unknown or corrupt filesystem; refusing to format it.");
+        disk=0;return;
+    }
     mounted=true;
     if(recovered)log_info("NovaFS recovered existing filesystem from disk.");
     log_info("NovaFS mounted on persistent block device.");
