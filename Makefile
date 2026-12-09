@@ -6,7 +6,7 @@ ASFLAGS := -m64 -ffreestanding -fno-pic -fno-pie -mno-red-zone
 LDFLAGS := -nostdlib -z max-page-size=0x1000 -T linker.ld
 SOURCES := $(shell find kernel -name '*.c')
 ASM_SOURCES := $(shell find kernel -name '*.S')
-OBJECTS := $(patsubst kernel/%.c,build/%.o,$(SOURCES)) $(patsubst kernel/%.S,build/%.o,$(ASM_SOURCES))
+OBJECTS := $(patsubst kernel/%.c,build/%.o,$(SOURCES)) $(patsubst kernel/%.S,build/%.asm.o,$(ASM_SOURCES))
 .PHONY: all clean iso run toolchain-check limine
 all: iso
 toolchain-check:
@@ -16,7 +16,7 @@ toolchain-check:
 build/%.o: kernel/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
-build/%.o: kernel/%.S
+build/%.asm.o: kernel/%.S
 	@mkdir -p $(dir $@)
 	$(CC) $(ASFLAGS) -c $< -o $@
 build/kernel.elf: $(OBJECTS) linker.ld
