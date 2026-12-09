@@ -14,6 +14,7 @@ typedef struct {
     void *kernel_stack_page;
     void (*cleanup)(void *);
     void *cleanup_arg;
+    vm_space_t *space;
 } task_t;
 static task_t tasks[MAX_TASKS];
 static uint32_t count;
@@ -33,6 +34,7 @@ static void task_trampoline(void){
         if(!t||!t->active)panic("Invalid task context");
         t->entry(t->arg);
         uint64_t flags=save_and_disable_interrupts();
+        vm_space_activate(0);
         tss_set_rsp0(scheduler_stack_rsp);
         context_switch(&t->saved_rsp,scheduler_rsp);
         restore_interrupts(flags);
@@ -60,6 +62,8 @@ void task_set_kernel_stack_page(void *page){
     current_task->kernel_stack_page=page;
     current_task->kernel_stack_top=((uint64_t)(uintptr_t)page+PAGE_SIZE)&~15ULL;
 }
+void task_set_address_space(vm_space_t *space){if(current_task)current_task->space=space;}
+vm_space_t *task_current_address_space(void){return current_task?current_task->space:0;}
 void task_set_cleanup(void(*cleanup)(void*),void *arg){
     if(!current_task)return;
     current_task->cleanup=cleanup;current_task->cleanup_arg=arg;
@@ -71,6 +75,7 @@ void scheduler_init(void){
 void task_yield(void){
     if(!current_task)return;
     uint64_t flags=save_and_disable_interrupts();
+    vm_space_activate(0);
     tss_set_rsp0(scheduler_stack_rsp);
     context_switch(&current_task->saved_rsp,scheduler_rsp);
     tss_set_rsp0(current_task->kernel_stack_top);
@@ -81,6 +86,7 @@ void task_exit_current(void){
     if(!current_task)panic("No current task to exit");
     current_task->active=false;
     (void)save_and_disable_interrupts();
+    vm_space_activate(0);
     tss_set_rsp0(scheduler_stack_rsp);
     context_switch(&current_task->saved_rsp,scheduler_rsp);
     panic("Exited task resumed");
@@ -88,6 +94,7 @@ void task_exit_current(void){
 void scheduler_preempt(void){
     if(!current_task)return;
     task_t *t=current_task;
+    vm_space_activate(0);
     tss_set_rsp0(scheduler_stack_rsp);
     context_switch(&t->saved_rsp,scheduler_rsp);
     tss_set_rsp0(t->kernel_stack_top);
@@ -101,8 +108,10 @@ void scheduler_run_once(void){
         if(t->active&&now>=t->next){
             t->next=now+t->interval;
             current_task=t;
+            vm_space_activate(t->space);
             tss_set_rsp0(t->kernel_stack_top);
             context_switch(&scheduler_rsp,t->saved_rsp);
+            vm_space_activate(0);
             tss_set_rsp0(scheduler_stack_rsp);
             current_task=0;
             if(!t->active){
