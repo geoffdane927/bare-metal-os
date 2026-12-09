@@ -14,10 +14,19 @@ static const char *const exception_names[32]={
     "Reserved","Reserved","Reserved","Reserved","Reserved","Reserved",
     "Hypervisor Injection","VMM Communication","Security Exception","Reserved"
 };
+static void serial_hex(uint64_t value){
+    for(int shift=60;shift>=0;shift-=4){
+        uint8_t n=(uint8_t)((value>>shift)&15);
+        serial_putc((char)(n<10?'0'+n:'a'+n-10));
+    }
+}
 void exception_dispatch(void *raw) {
     struct exception_frame *f=(struct exception_frame *)raw;
     serial_write("\n[FATAL] CPU exception: ");
     if(f->vector<32) serial_write(exception_names[f->vector]); else serial_write("Unknown");
+    serial_write(" vector=0x");serial_hex(f->vector);
+    serial_write(" error=0x");serial_hex(f->error);
+    serial_write(" rip=0x");serial_hex(f->rip);
     serial_write("\n");
     panic("Unhandled processor exception");
 }
