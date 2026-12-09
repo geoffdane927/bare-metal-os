@@ -9,7 +9,7 @@ NovaOS is an original, modular x86-64 hobby operating system. The project is bui
 - COM1 serial diagnostics and framebuffer boot splash
 - Kernel GDT, 64-bit TSS, privilege-transition stack, and double-fault IST stack
 - CPU exception stubs for vectors 0–31, with diagnostic reporting
-- IDT, legacy PIC remapping, PIT timer, and PS/2 keyboard IRQ driver
+- IDT, legacy PIC remapping, PIT timer, PS/2 keyboard IRQ driver, and PCI configuration-space enumeration
 - Physical frame bitmap allocator with allocation and release
 - Reusable page-backed kernel heap
 - 4 KiB virtual-memory mapping, translation, and isolated lower-half process address spaces
@@ -50,7 +50,7 @@ A successful GitHub Actions run also publishes a NovaOS-bootable-ISO artifact. O
 
 - kernel/boot/ — bootloader requests and handoff
 - kernel/arch/x86_64/ — CPU setup, GDT/TSS, exception stubs, IDT, PIC, PIT, user-mode entry, syscall entry
-- kernel/drivers/ — serial, framebuffer, and PS/2 keyboard
+- kernel/drivers/ — serial, framebuffer, PS/2 keyboard, and PCI enumeration
 - kernel/mm/ — physical frames, virtual memory, and kernel heap
 - kernel/core/ — kernel entry, logging, panic, utility routines
 - kernel/task/ — context switching, scheduler, ELF loader, process creation, syscall dispatcher
@@ -71,6 +71,6 @@ NovaOS is a working bootable hobby-kernel foundation, not yet a complete general
 5. SMP/multicore support and further memory-management hardening.
 6. A user-mode graphics stack and, after that, the modern desktop/window manager.
 
-The kernel console accepts help, ls, cat, mem, ticks, apps, run, echo, and clear commands over the serial port or PS/2 keyboard. The current VFS is volatile RAM storage. The kernel has no persistent disk filesystem, USB stack, network stack, SMP, or desktop shell.
+The kernel console accepts help, ls, cat, mem, ticks, pci, apps, run, echo, and clear commands over the serial port or PS/2 keyboard. The current VFS is volatile RAM storage. The kernel has no persistent disk filesystem, USB stack, network stack, SMP, or desktop shell.
 
 **Do not install this on physical hardware.** Keep testing in QEMU until storage, drivers, recovery paths, and broader hardware support are substantially more complete.
