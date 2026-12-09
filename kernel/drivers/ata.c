@@ -18,6 +18,7 @@
 #define ATA_STATUS_DRQ 0x08
 #define ATA_STATUS_BSY 0x80
 static uint64_t disk_sectors;
+static block_device_t primary_master;
 static inline void outb(uint16_t p,uint8_t v){__asm__ volatile("outb %0,%1"::"a"(v),"Nd"(p));}
 static inline uint8_t inb(uint16_t p){uint8_t v;__asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p));return v;}
 static inline void insw(uint16_t port,void *buffer,uint32_t words){
@@ -70,7 +71,7 @@ static int ata_transfer(uint64_t lba,uint32_t sectors,void *buffer,bool write){
 }
 static int ata_read(uint64_t lba,uint32_t sectors,void *buffer){return ata_transfer(lba,sectors,buffer,false);}
 static int ata_write(uint64_t lba,uint32_t sectors,const void *buffer){return ata_transfer(lba,sectors,(void *)buffer,true);}
-static const block_device_t primary_master={
+static block_device_t primary_master={
     .name="ata-primary-master",.sector_size=512,.sector_count=0,
     .read=ata_read,.write=ata_write
 };
@@ -84,8 +85,7 @@ void ata_init(void){
     uint16_t identify[256];insw(ATA_DATA,identify,256);
     disk_sectors=(uint64_t)identify[60]|((uint64_t)identify[61]<<16);
     if(!disk_sectors){log_warn("ATA disk has no LBA28 capacity.");return;}
-    block_device_t device=primary_master;
-    device.sector_count=disk_sectors;
-    if(block_register(&device)!=0){log_warn("Could not register ATA block device.");return;}
+    primary_master.sector_count=disk_sectors;
+    if(block_register(&primary_master)!=0){log_warn("Could not register ATA block device.");return;}
     log_info("ATA PIO primary-master driver initialized (LBA28, 512-byte sectors).");
 }
