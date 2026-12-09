@@ -61,3 +61,8 @@ int process_launch_demo(void){
     if(process_launch("/disk/demo.elf")==0)return 0;
     return process_launch("/system/demo.elf");
 }
+
+int process_launch_fault_demo(void){
+    if(process_launch("/disk/fault.elf")==0)return 0;
+    return process_launch("/system/fault.elf");
+}
