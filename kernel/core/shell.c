@@ -47,6 +47,7 @@ static void execute(char *input){
     }
     if(strcmp(input,"apps")==0){app_list();return;}
     if(strcmp(input,"ps")==0){task_list();return;}
+    if(strcmp(input,"ps")==0){task_list();return;}
     if(strcmp(input,"run")==0){
         if(!*arg){serial_write("usage: run <app name>\n");return;}
         if(app_launch(arg)!=0)serial_write("app launch failed\n");
