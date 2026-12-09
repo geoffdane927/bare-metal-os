@@ -64,8 +64,11 @@ void novafs_init(block_device_t *device){
     if(!device||device->sector_size!=512){log_warn("NovaFS: no compatible block device; /disk is unavailable.");return;}
     disk=device;total_sectors=(uint32_t)(device->sector_count<NOVAFS_MAX_SECTORS?device->sector_count:NOVAFS_MAX_SECTORS);
     if(total_sectors<17+NOVAFS_FILE_SECTORS){log_warn("NovaFS: disk is too small.");disk=0;return;}
-    if(mount_disk()!=0&&format_disk()!=0){log_warn("NovaFS: mount and format failed.");disk=0;return;}
-    mounted=true;log_info("NovaFS mounted on persistent block device.");
+    bool recovered=mount_disk()==0;
+    if(!recovered&&format_disk()!=0){log_warn("NovaFS: mount and format failed.");disk=0;return;}
+    mounted=true;
+    if(recovered)log_info("NovaFS recovered existing filesystem from disk.");
+    log_info("NovaFS mounted on persistent block device.");
 }
 bool novafs_ready(void){return mounted;}
 static int find_inode(const char *name){
