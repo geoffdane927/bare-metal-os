@@ -1,8 +1,8 @@
 CROSS ?= x86_64-elf-
 CC := $(CROSS)gcc
 LD := $(CROSS)ld
-CFLAGS := -std=gnu11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-stack-protector -fno-pic -fno-pie -m64 -mno-red-zone -mgeneral-regs-only -mcmodel=kernel -Iinclude
-ASFLAGS := -m64 -ffreestanding -fno-pic -fno-pie -mno-red-zone
+CFLAGS := -std=gnu11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-stack-protector -fno-pic -fno-pie -m64 -march=x86-64 -mtune=generic -mno-red-zone -mgeneral-regs-only -mcmodel=kernel -Iinclude
+ASFLAGS := -m64 -march=x86-64 -mtune=generic -ffreestanding -fno-pic -fno-pie -mno-red-zone
 LDFLAGS := -nostdlib -z max-page-size=0x1000 -T linker.ld
 SOURCES := $(shell find kernel -name '*.c')
 ASM_SOURCES := $(shell find kernel -name '*.S')
