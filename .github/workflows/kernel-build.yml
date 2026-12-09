@@ -28,6 +28,8 @@ jobs:
           cat build/serial.log
           grep -q "Kernel initialization complete" build/serial.log
           grep -q "Block device registered: hda" build/serial.log
+          grep -q "ATA block device sector read/write self-test passed" build/serial.log
+          grep -q "NovaFS mounted on persistent block device" build/serial.log
           grep -q "NovaOS ELF user process says hello!" build/serial.log
           grep -q "ELF loader + VFS readback passed!" build/serial.log
           grep -q "Ring-3 ELF process exited" build/serial.log
