@@ -32,7 +32,8 @@ NovaOS is a freestanding x86-64 kernel loaded by Limine.
 - `kernel/task/context_switch.S` saves and restores the callee-saved register set and stack pointer.
 - `kernel/task/scheduler.c` runs stackful tasks with per-task kernel stacks. The PIT preempts a running task by switching back to the scheduler from the interrupt path.
 - Each task can own a separate `vm_space_t`; the scheduler activates that address space while the task runs and restores the kernel root while scheduling other tasks.
-- `kernel/task/syscall.c` implements the initial `int 0x80` ABI: write to serial, yield, read timer ticks, and exit.
+- `kernel/task/syscall.c` implements the initial `int 0x80` ABI: write to serial, yield, read timer ticks, exit, and RAM-filesystem open/read/write/close.
+- `kernel/fs/vfs.c` provides a small RAM-backed VFS with directory lookup, file descriptors, and bounded file storage. It is volatile and has no block-device backend yet.
 - `kernel/task/process.c` creates a ring-3 demonstration process with a separate code page, user stack, and kernel syscall stack. The user test blob writes to serial, yields repeatedly, then exits.
 - Task exit returns to the scheduler, which runs cleanup and releases the task's kernel stack. The process cleanup destroys its address space and releases its syscall stack.
 
@@ -40,9 +41,8 @@ This is a first user-mode implementation, not a mature process subsystem. There 
 
 ## Roadmap to a general-purpose kernel
 
-1. Build a VFS with file descriptors, path lookup, and a RAM filesystem.
-2. Add a block-device interface and persistent disk driver/filesystem.
-3. Add an ELF64 loader and create processes from executable files.
-4. Expand syscall validation, process lifecycle, IPC, synchronization, and resource limits.
-5. Add PCI enumeration and broader device drivers, then networking and SMP.
-6. Add a terminal and shell; build the graphical desktop only after the kernel can load and manage real user programs.
+1. Add a block-device interface and persistent disk driver/filesystem.
+2. Add an ELF64 loader and create processes from executable files.
+3. Expand syscall validation, process lifecycle, IPC, synchronization, and resource limits.
+4. Add PCI enumeration and broader device drivers, then networking and SMP.
+5. Add a terminal and shell; build the graphical desktop only after the kernel can load and manage real user programs.
