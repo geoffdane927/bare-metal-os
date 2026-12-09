@@ -10,6 +10,7 @@ NovaOS is an original, modular x86-64 hobby operating system. The project is bui
 - Kernel GDT, 64-bit TSS, privilege-transition stack, and double-fault IST stack
 - CPU exception stubs for vectors 0–31, with diagnostic reporting
 - IDT, legacy PIC remapping, PIT timer, PS/2 keyboard IRQ driver, and PCI configuration-space enumeration
+- ATA PIO primary-master driver and a generic block-device registry
 - Physical frame bitmap allocator with allocation and release
 - Reusable page-backed kernel heap
 - 4 KiB virtual-memory mapping, translation, and isolated lower-half process address spaces
@@ -19,6 +20,7 @@ NovaOS is an original, modular x86-64 hobby operating system. The project is bui
 - ELF64 executable loader for validated PT_LOAD segments
 - Syscalls for serial output, yielding, timer ticks, exit, and RAM-filesystem file operations
 - RAM VFS with directories, file descriptors, create/truncate, read, and write
+- NovaFS persistent disk filesystem with a sector bitmap, inode table, and flat root directory; mounted at /disk
 - User-mode CPU exceptions terminate the offending process instead of panicking the kernel
 - Built-in kernel background services, an interactive serial/PS/2 command console, and an embedded ELF test application
 - QEMU boot + user-process integration smoke test in GitHub Actions
@@ -71,6 +73,6 @@ NovaOS is a working bootable hobby-kernel foundation, not yet a complete general
 5. SMP/multicore support and further memory-management hardening.
 6. A user-mode graphics stack and, after that, the modern desktop/window manager.
 
-The kernel console accepts help, ls, cat, mem, ticks, pci, apps, run, echo, and clear commands over the serial port or PS/2 keyboard. The current VFS is volatile RAM storage. The kernel has no persistent disk filesystem, USB stack, network stack, SMP, or desktop shell.
+The kernel console accepts help, ls, cat, touch, mkdir, write, mem, uptime, pci, apps, run, and clear commands over the serial port or PS/2 keyboard. The RAM VFS remains available for system files, while NovaFS stores user files persistently on the attached IDE disk at /disk. The kernel still has no USB stack, network stack, SMP, or graphical desktop.
 
 **Do not install this on physical hardware.** Keep testing in QEMU until storage, drivers, recovery paths, and broader hardware support are substantially more complete.
