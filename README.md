@@ -12,19 +12,22 @@ NovaOS is an original x86-64 hobby operating system. This repository is building
 - IDT, legacy PIC remapping, PIT timer, and PS/2 keyboard IRQ driver
 - Physical frame bitmap allocator with allocation and free
 - Kernel heap with reusable blocks and free
-- Virtual-memory mapping, translation, and per-process address spaces
+- Virtual-memory mapping, translation, and isolated process address spaces
 - VFS with a RAM filesystem, directories, file descriptors, and read/write operations
+- Static ELF64 `PT_LOAD` loader for user processes
 - NX page protection and CR0 write-protect support when available
 - Preemptive timer-driven scheduler, stackful task contexts, and per-task kernel stacks
-- Ring-3 user mode, validated `int 0x80` syscalls, and process cleanup
-- Built-in kernel services and a ring-3 test process
-- QEMU boot smoke test in GitHub Actions; successful runs upload a bootable ISO
+- Ring-3 user mode and validated `int 0x80` syscalls
+- Process exit cleanup that reclaims user pages and kernel stacks
+- QEMU boot and user-process smoke tests in GitHub Actions; successful runs upload a bootable ISO
 
 ### Processes, tasks, and applications
 
-The scheduler can preempt kernel tasks and user processes. Each scheduled task has its own kernel stack. User processes receive separate lower-half page tables while sharing only the kernel's higher-half mappings. The initial syscall ABI supports serial write, yield, timer ticks, exit, and RAM-filesystem open/read/write/close.
+The scheduler can preempt kernel tasks and user processes. Each scheduled task has its own kernel stack and address space. User processes receive separate lower-half page tables while sharing only the kernel's higher-half mappings.
 
-The built-in app registry still launches trusted kernel callbacks; those callbacks are not sandboxed. The ring-3 demo is a separate user-mode process that runs a small embedded test program. An ELF loader and general-purpose executable format are not implemented yet.
+The syscall ABI currently supports serial write, yield, timer ticks, exit, and RAM-filesystem open/read/write/close. The kernel builds a standalone ELF64 test executable, installs it as `/system/demo.elf` in the RAM filesystem, loads its loadable segments into user memory, and runs it at ring 3. The test program exercises file creation, writing, reading, yielding, and process cleanup.
+
+The built-in app registry still launches trusted kernel callbacks; those callbacks are not sandboxed. The ELF loader supports simple static executables with loadable segments; dynamic linking, relocations, shared libraries, arguments/environment, and loading from persistent storage are not implemented yet.
 
 ## Build on Windows 10/11
 
@@ -50,22 +53,24 @@ A successful GitHub Actions run also publishes a `NovaOS-bootable-ISO` artifact.
 - `kernel/arch/x86_64/` — CPU setup, GDT/TSS, exception stubs, IDT, PIC, PIT, user-mode entry, syscall entry
 - `kernel/drivers/` — serial, framebuffer, and PS/2 keyboard
 - `kernel/mm/` — physical frames, virtual memory, and kernel heap
+- `kernel/fs/` — VFS and RAM filesystem
 - `kernel/core/` — kernel entry, logging, panic, utility routines
-- `kernel/task/` — context switching, scheduler, syscall dispatcher, process demo
+- `kernel/task/` — context switching, scheduler, syscall dispatcher, ELF loader, process management
 - `kernel/apps/` — built-in app registry and sample services
+- `user/` — standalone user-mode ELF test program and linker script
 - `include/` — shared kernel interfaces
 - `docs/` — design notes and roadmap
 
 ## Remaining kernel milestones
 
-This is now a boot-tested kernel with preemptive scheduling and a working ring-3 syscall demonstration, but it is not yet a complete general-purpose kernel. Remaining major work includes:
+This is now a boot-tested kernel with preemptive scheduling, a RAM VFS, an ELF64 loader, and a working ring-3 process. It is not yet a complete general-purpose kernel. Remaining major work includes:
 
 1. Block-device interface, disk driver, and persistent filesystem.
-2. ELF64 loader, dynamic process creation, and executable loading from storage.
+2. Loading arbitrary executables from persistent storage and fuller ELF support.
 3. More complete process lifecycle, IPC, synchronization, and resource limits.
 4. Broader input, PCI enumeration, USB, networking, and SMP.
 5. A kernel terminal and, later, the graphical desktop/window manager.
 
-The current user process is an embedded test blob, not a loaded ELF file. The kernel has no persistent disk filesystem, network stack, USB stack, SMP, or desktop shell yet.
+The RAM filesystem is volatile and initialized at boot. There is no persistent disk filesystem, network stack, USB stack, SMP, or desktop shell yet.
 
 **Do not install this on physical hardware.** Continue testing in QEMU until storage, driver, and recovery paths are substantially more complete.
