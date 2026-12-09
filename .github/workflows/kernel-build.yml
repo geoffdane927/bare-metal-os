@@ -8,11 +8,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential gcc-x86-64-linux-gnu binutils-x86-64-linux-gnu xorriso git
+        run: sudo apt-get update && sudo apt-get install -y build-essential gcc-x86-64-linux-gnu binutils-x86-64-linux-gnu xorriso git qemu-system-x86
       - name: Compile kernel ELF
         run: make build/kernel.elf CROSS=x86_64-linux-gnu-
       - name: Create bootable ISO
         run: make iso CROSS=x86_64-linux-gnu-
+      - name: QEMU boot smoke test
+        shell: bash
+        run: |
+          set +e
+          timeout 10s qemu-system-x86_64 -M q35 -m 512M -cdrom build/novaos.iso -serial file:build/serial.log -display none -no-reboot -no-shutdown
+          result=$?
+          set -e
+          if [ "$result" -ne 124 ] && [ "$result" -ne 0 ]; then
+            echo "QEMU exited unexpectedly: $result"
+            exit "$result"
+          fi
+          cat build/serial.log
+          grep -q "Kernel initialization complete" build/serial.log
       - name: Upload bootable ISO
         uses: actions/upload-artifact@v4
         with:
