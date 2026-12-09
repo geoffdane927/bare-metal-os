@@ -6,6 +6,8 @@
 #include "limine.h"
 #define PAGE_SIZE 4096UL
 #define ARRAY_LEN(a) (sizeof(a)/sizeof((a)[0]))
+struct interrupt_frame { uint64_t rip,cs,flags,rsp,ss; };
+void timer_irq_handler(struct interrupt_frame *frame) __attribute__((interrupt));
 void serial_init(void); void serial_write(const char *s); void serial_putc(char c);
 void log_info(const char *s); void log_warn(const char *s); void panic(const char *s) __attribute__((noreturn));
 void framebuffer_init(struct limine_framebuffer *fb); void framebuffer_splash(void);
