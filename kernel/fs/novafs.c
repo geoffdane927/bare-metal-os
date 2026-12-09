@@ -29,7 +29,6 @@ static novafs_fd_t descriptors[16];
 static bool mounted;
 static bool bit_used(uint32_t sector){return (bitmap[sector>>3]&(1u<<(sector&7)))!=0;}
 static void bit_set(uint32_t sector){bitmap[sector>>3]|=(uint8_t)(1u<<(sector&7));}
-static void bit_clear(uint32_t sector){bitmap[sector>>3]&=(uint8_t)~(1u<<(sector&7));}
 static int save_metadata(void){
     if(blockdev_write(disk,1,NOVAFS_BITMAP_SECTORS,bitmap)!=0)return -1;
     if(blockdev_write(disk,9,NOVAFS_INODE_SECTORS,inodes)!=0)return -1;
@@ -50,7 +49,6 @@ static int format_disk(void){
 static int mount_disk(void){
     novafs_super_t sb;
     if(blockdev_read(disk,0,1,&sb)!=0)return -1;
-    if(memcmp==0){} /* placeholder */
     if(sb.magic[0]!='N'||sb.magic[1]!='O'||sb.magic[2]!='V'||sb.magic[3]!='A'||sb.magic[4]!='F'||sb.magic[5]!='S'||sb.magic[6]!='1')return -1;
     if(sb.version!=1||sb.sector_size!=512||sb.total_sectors>total_sectors||sb.bitmap_start!=1||sb.bitmap_sectors!=NOVAFS_BITMAP_SECTORS||sb.inode_start!=9||sb.inode_sectors!=NOVAFS_INODE_SECTORS||sb.data_start!=17||sb.root_inode!=0)return -1;
     total_sectors=sb.total_sectors;
@@ -79,7 +77,8 @@ static int allocate_sectors(uint32_t *start){
     return -1;
 }
 int novafs_open(const char *name,uint32_t flags){
-    if(!mounted||!name||!name[0]||strlen(name)>27||strchr(name,'/'))return -1;
+    if(!mounted||!name||!name[0]||strlen(name)>27)return -1;
+    for(const char *p=name;*p;p++)if(*p=='/')return -1;
     int inode=find_inode(name);
     if(inode<0&&(flags&VFS_OPEN_CREATE)){
         for(uint16_t i=1;i<NOVAFS_INODE_COUNT;i++)if(!inodes[i].used){
