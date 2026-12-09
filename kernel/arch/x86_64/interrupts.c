@@ -1,10 +1,8 @@
 #include "kernel.h"
 struct idt_entry{uint16_t off0,selector;uint8_t ist,flags;uint16_t off1;uint32_t off2,zero;}__attribute__((packed));
 struct idtr{uint16_t limit;uint64_t base;}__attribute__((packed));
-struct interrupt_frame{uint64_t rip,cs,flags,rsp,ss;};
 static struct idt_entry idt[256] __attribute__((aligned(16)));
-extern void timer_irq_handler(struct interrupt_frame *frame) __attribute__((interrupt));
 static void set_gate(int n,void *fn){uint64_t a=(uint64_t)fn;idt[n].off0=a&0xffff;idt[n].selector=0x28;idt[n].ist=0;idt[n].flags=0x8e;idt[n].off1=(a>>16)&0xffff;idt[n].off2=(a>>32);idt[n].zero=0;}
 static inline void outb(uint16_t p,uint8_t v){__asm__ volatile("outb %0,%1"::"a"(v),"Nd"(p));}
 void pic_eoi(void){outb(0x20,0x20);}
-void interrupts_init(void){memset(idt,0,sizeof(idt));set_gate(32,timer_irq_handler);outb(0x20,0x11);outb(0xa0,0x11);outb(0x21,0x20);outb(0xa1,0x28);outb(0x21,0x04);outb(0xa1,0x02);outb(0x21,0x01);outb(0xa1,0x01);outb(0x21,0xfe);outb(0xa1,0xff);struct idtr r={sizeof(idt)-1,(uint64_t)idt};__asm__ volatile("lidt %0"::"m"(r));log_info("IDT installed; legacy PIC remapped.");}
+void interrupts_init(void){memset(idt,0,sizeof(idt));set_gate(32,(void*)timer_irq_handler);outb(0x20,0x11);outb(0xa0,0x11);outb(0x21,0x20);outb(0xa1,0x28);outb(0x21,0x04);outb(0xa1,0x02);outb(0x21,0x01);outb(0xa1,0x01);outb(0x21,0xfe);outb(0xa1,0xff);struct idtr r={sizeof(idt)-1,(uint64_t)idt};__asm__ volatile("lidt %0"::"m"(r));log_info("IDT installed; legacy PIC remapped.");}
