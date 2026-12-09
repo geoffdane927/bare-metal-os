@@ -34,6 +34,8 @@ jobs:
           grep -q "Loaded /disk/demo.elf into an isolated ring-3 process." build/serial.log
           grep -q "ELF loader + VFS readback passed!" build/serial.log
           grep -q "Ring-3 ELF process exited" build/serial.log
+          grep -q "NovaOS user fault isolation test starting." build/serial.log
+          grep -Fq "[process] CPU exception: Page Fault" build/serial.log
           set +e
           timeout 10s qemu-system-x86_64 -M pc -m 512M -boot order=d -cdrom build/novaos.iso -drive file=build/novaos-disk.img,format=raw,if=ide,index=0 -serial file:build/serial-second.log -display none -no-shutdown
           result=$?
