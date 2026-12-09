@@ -15,10 +15,13 @@ static const char *const exception_names[32]={
     "Hypervisor Injection","VMM Communication","Security Exception","Reserved"
 };
 static void serial_hex(uint64_t value){
-    for(int shift=60;shift>=0;shift-=4){
-        uint8_t n=(uint8_t)((value>>shift)&15);
-        serial_putc((char)(n<10?'0'+n:'a'+n-10));
+    char out[16];
+    for(int i=0;i<16;i++){
+        uint8_t n=(uint8_t)(value&15);
+        out[15-i]=(char)(n<10?'0'+n:'a'+n-10);
+        value>>=4;
     }
+    for(int i=0;i<16;i++)serial_putc(out[i]);
 }
 void exception_dispatch(void *raw) {
     struct exception_frame *f=(struct exception_frame *)raw;
