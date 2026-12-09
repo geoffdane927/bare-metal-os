@@ -1,4 +1,5 @@
 #include "kernel.h"
+extern const uint8_t _binary_user_demo_elf_start[],_binary_user_demo_elf_end[];
 #define VFS_NAME_MAX 31
 #define VFS_PATH_MAX 127
 #define VFS_FILE_CAPACITY 2048
@@ -111,5 +112,10 @@ void vfs_init(void){
     static const char welcome[]="Welcome to NovaOS. This is the in-memory filesystem.\n";
     if(vfs_write(fd,welcome,sizeof(welcome)-1)<0)panic("Cannot write RAM filesystem message");
     vfs_close(fd);
-    log_info("VFS initialized with RAM filesystem backend.");
+    size_t elf_size=(size_t)(_binary_user_demo_elf_end-_binary_user_demo_elf_start);
+    if(elf_size>VFS_FILE_CAPACITY)panic("Embedded user ELF exceeds RAM filesystem file limit");
+    fd=vfs_open("/system/demo.elf",VFS_O_CREATE|VFS_O_TRUNC);
+    if(fd<0||vfs_write(fd,_binary_user_demo_elf_start,elf_size)!=(int)elf_size)panic("Cannot install demo ELF in RAM filesystem");
+    vfs_close(fd);
+    log_info("VFS initialized with RAM filesystem backend and embedded user ELF.");
 }
