@@ -34,7 +34,8 @@ bool cpu_nx_enabled(void); void cpu_init(void); void interrupts_init(void); void
 void scheduler_init(void); void task_yield(void); void task_set_kernel_stack_page(void *page); void task_set_cleanup(void (*cleanup)(void *),void *arg); void task_exit_current(void) __attribute__((noreturn)); int task_create(const char *name,void (*entry)(void *),void *arg,uint32_t interval); void scheduler_run_once(void); void scheduler_preempt(void);
 void task_set_address_space(vm_space_t *space); vm_space_t *task_current_address_space(void); int process_launch_demo(void);
 int elf_load(vm_space_t *space,const void *image,size_t image_size,uint64_t *entry_out);
-int vfs_mkdir(const char *path); int vfs_create_file(const char *path); void vfs_init(void); int vfs_open(const char *path,uint32_t flags); int vfs_close(int fd); int vfs_read(int fd,void *buffer,size_t length); int vfs_write(int fd,const void *buffer,size_t length); void vfs_list(const char *path);
+int vfs_mkdir(const char *path); int vfs_create_file(const char *path); void novafs_init(block_device_t *device); bool novafs_ready(void); int novafs_open(const char *name,uint32_t flags); int novafs_close(int fd); int novafs_read(int fd,void *buffer,size_t length); int novafs_write(int fd,const void *buffer,size_t length); void novafs_list(void);
+void vfs_init(void); int vfs_open(const char *path,uint32_t flags); int vfs_close(int fd); int vfs_read(int fd,void *buffer,size_t length); int vfs_write(int fd,const void *buffer,size_t length); void vfs_list(const char *path);
 void ata_init(void);
 void shell_init(void); void shell_poll(void);
 void apps_init(void); int app_launch(const char *name); void app_list(void);
