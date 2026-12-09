@@ -8,7 +8,7 @@
 #define ARRAY_LEN(a) (sizeof(a)/sizeof((a)[0]))
 struct interrupt_frame { uint64_t rip,cs,flags,rsp,ss; };
 void timer_irq_handler(struct interrupt_frame *frame) __attribute__((interrupt));
-void *isr_stub_table[32];
+extern void *isr_stub_table[32];
 void exception_dispatch(void *frame) __attribute__((noreturn));
 void serial_init(void); void serial_write(const char *s); void serial_putc(char c);
 void log_info(const char *s); void log_warn(const char *s); void panic(const char *s) __attribute__((noreturn));
