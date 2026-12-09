@@ -4,12 +4,15 @@
 #define VM_USER    0x004ULL
 #define VM_HUGE    0x080ULL
 #define VM_ADDR    0x000ffffffffff000ULL
+struct vm_space { uint64_t *root; uint64_t root_phys; };
 static uint64_t hhdm_base;
-static uint64_t *pml4;
+static uint64_t *kernel_root;
+static uint64_t *active_root;
 static bool canonical(uint64_t v){uint64_t top=v>>48;return ((v&(1ULL<<47))?top==0xffff:top==0);}
 static uint64_t *entry_table(uint64_t entry){return (uint64_t *)(uintptr_t)(hhdm_base+(entry&VM_ADDR));}
-static uint64_t *walk_next(uint64_t *table,uint16_t index,bool create,bool user){
-    uint64_t *entry=&table[index];
+static void *phys_to_hhdm(uint64_t phys){return (void *)(uintptr_t)(hhdm_base+(phys&VM_ADDR));}
+static uint64_t *walk_next(uint64_t *root,uint16_t index,bool create,bool user){
+    uint64_t *entry=&root[index];
     if(!(*entry&VM_PRESENT)){
         if(!create)return 0;
         void *page=pmm_alloc_page();if(!page)return 0;
@@ -20,43 +23,99 @@ static uint64_t *walk_next(uint64_t *table,uint16_t index,bool create,bool user)
     }
     return entry_table(*entry);
 }
-void vm_init(uint64_t hhdm){
-    hhdm_base=hhdm;
-    uint64_t cr3;__asm__ volatile("mov %%cr3,%0":"=r"(cr3));
-    pml4=(uint64_t *)(uintptr_t)(hhdm_base+(cr3&VM_ADDR));
-    if(!hhdm_base||!pml4)panic("Cannot initialize virtual memory manager");
-    log_info("Virtual memory manager attached to Limine's active page tables.");
-}
-int vm_map_page(uint64_t virt,uint64_t phys,uint64_t flags){
-    if(!pml4||!canonical(virt)||(virt&(PAGE_SIZE-1))||(phys&(PAGE_SIZE-1)))return -1;
+static int map_on_root(uint64_t *root,uint64_t virt,uint64_t phys,uint64_t flags){
+    if(!root||!canonical(virt)||(virt&(PAGE_SIZE-1))||(phys&(PAGE_SIZE-1)))return -1;
     bool user=(flags&VM_USER)!=0;
     uint16_t i4=(virt>>39)&0x1ff,i3=(virt>>30)&0x1ff,i2=(virt>>21)&0x1ff,i1=(virt>>12)&0x1ff;
-    uint64_t *pdpt=walk_next(pml4,i4,true,user);if(!pdpt)return -1;
+    uint64_t *pdpt=walk_next(root,i4,true,user);if(!pdpt)return -1;
     uint64_t *pd=walk_next(pdpt,i3,true,user);if(!pd)return -1;
     uint64_t *pt=walk_next(pd,i2,true,user);if(!pt)return -1;
     if(pt[i1]&VM_PRESENT)return -1;
     pt[i1]=(phys&VM_ADDR)|(flags&(0xfff|VM_FLAG_NO_EXECUTE))|VM_PRESENT;
-    __asm__ volatile("invlpg (%0)"::"r"((void *)(uintptr_t)virt):"memory");
+    if(root==active_root)__asm__ volatile("invlpg (%0)"::"r"((void *)(uintptr_t)virt):"memory");
     return 0;
 }
-int vm_unmap_page(uint64_t virt){
-    if(!pml4||!canonical(virt)||(virt&(PAGE_SIZE-1)))return -1;
+static uint64_t translate_on_root(uint64_t *root,uint64_t virt){
+    if(!root||!canonical(virt))return 0;
     uint16_t i4=(virt>>39)&0x1ff,i3=(virt>>30)&0x1ff,i2=(virt>>21)&0x1ff,i1=(virt>>12)&0x1ff;
-    uint64_t *pdpt=walk_next(pml4,i4,false,false);if(!pdpt)return -1;
-    uint64_t *pd=walk_next(pdpt,i3,false,false);if(!pd)return -1;
-    uint64_t *pt=walk_next(pd,i2,false,false);if(!pt||!(pt[i1]&VM_PRESENT))return -1;
-    pt[i1]=0;
-    __asm__ volatile("invlpg (%0)"::"r"((void *)(uintptr_t)virt):"memory");
-    return 0;
-}
-uint64_t vm_translate(uint64_t virt){
-    if(!pml4||!canonical(virt))return 0;
-    uint16_t i4=(virt>>39)&0x1ff,i3=(virt>>30)&0x1ff,i2=(virt>>21)&0x1ff,i1=(virt>>12)&0x1ff;
-    uint64_t e4=pml4[i4];if(!(e4&VM_PRESENT))return 0;
+    uint64_t e4=root[i4];if(!(e4&VM_PRESENT))return 0;
     uint64_t *pdpt=entry_table(e4);uint64_t e3=pdpt[i3];if(!(e3&VM_PRESENT))return 0;
     if(e3&VM_HUGE)return (e3&0x000fffffc0000000ULL)|(virt&0x3fffffffULL);
     uint64_t *pd=entry_table(e3);uint64_t e2=pd[i2];if(!(e2&VM_PRESENT))return 0;
     if(e2&VM_HUGE)return (e2&0x000fffffffe00000ULL)|(virt&0x1fffffULL);
     uint64_t *pt=entry_table(e2);uint64_t e1=pt[i1];if(!(e1&VM_PRESENT))return 0;
     return (e1&VM_ADDR)|(virt&(PAGE_SIZE-1));
+}
+void vm_init(uint64_t hhdm){
+    hhdm_base=hhdm;
+    uint64_t cr3;__asm__ volatile("mov %%cr3,%0":"=r"(cr3));
+    kernel_root=(uint64_t *)(uintptr_t)(hhdm_base+(cr3&VM_ADDR));
+    active_root=kernel_root;
+    if(!hhdm_base||!kernel_root)panic("Cannot initialize virtual memory manager");
+    log_info("Virtual memory manager attached to Limine's active page tables.");
+}
+int vm_map_page(uint64_t virt,uint64_t phys,uint64_t flags){return map_on_root(active_root,virt,phys,flags);}
+int vm_unmap_page(uint64_t virt){
+    if(!active_root||!canonical(virt)||(virt&(PAGE_SIZE-1)))return -1;
+    uint16_t i4=(virt>>39)&0x1ff,i3=(virt>>30)&0x1ff,i2=(virt>>21)&0x1ff,i1=(virt>>12)&0x1ff;
+    uint64_t *pdpt=walk_next(active_root,i4,false,false);if(!pdpt)return -1;
+    uint64_t *pd=walk_next(pdpt,i3,false,false);if(!pd)return -1;
+    uint64_t *pt=walk_next(pd,i2,false,false);if(!pt||!(pt[i1]&VM_PRESENT))return -1;
+    pt[i1]=0;__asm__ volatile("invlpg (%0)"::"r"((void *)(uintptr_t)virt):"memory");return 0;
+}
+uint64_t vm_translate(uint64_t virt){return translate_on_root(active_root,virt);}
+struct vm_space *vm_space_create(void){
+    if(!kernel_root)return 0;
+    struct vm_space *space=kmalloc(sizeof(*space));if(!space)return 0;
+    uint64_t *root=pmm_alloc_page();if(!root){kfree(space);return 0;}
+    for(uint16_t i=256;i<512;i++)root[i]=kernel_root[i];
+    space->root=root;space->root_phys=pmm_virt_to_phys(root);
+    return space;
+}
+void vm_space_activate(struct vm_space *space){
+    if(!space){active_root=kernel_root;uint64_t cr3=pmm_virt_to_phys(kernel_root);__asm__ volatile("mov %0,%%cr3"::"r"(cr3):"memory");return;}
+    active_root=space->root;
+    __asm__ volatile("mov %0,%%cr3"::"r"(space->root_phys):"memory");
+}
+int vm_space_map_page(struct vm_space *space,uint64_t virt,uint64_t phys,uint64_t flags){
+    if(!space||virt>=0x0000800000000000ULL||!(flags&VM_USER))return -1;
+    return map_on_root(space->root,virt,phys,flags|VM_USER);
+}
+int vm_space_unmap_page(struct vm_space *space,uint64_t virt,uint64_t *physical_out){
+    if(!space||virt>=0x0000800000000000ULL||!canonical(virt)||(virt&(PAGE_SIZE-1)))return -1;
+    uint16_t i4=(virt>>39)&0x1ff,i3=(virt>>30)&0x1ff,i2=(virt>>21)&0x1ff,i1=(virt>>12)&0x1ff;
+    uint64_t *pdpt=walk_next(space->root,i4,false,false);if(!pdpt)return -1;
+    uint64_t *pd=walk_next(pdpt,i3,false,false);if(!pd)return -1;
+    uint64_t *pt=walk_next(pd,i2,false,false);if(!pt||!(pt[i1]&VM_PRESENT))return -1;
+    if(physical_out)*physical_out=pt[i1]&VM_ADDR;
+    pt[i1]=0;
+    if(space->root==active_root)__asm__ volatile("invlpg (%0)"::"r"((void *)(uintptr_t)virt):"memory");
+    return 0;
+}
+uint64_t vm_space_translate(struct vm_space *space,uint64_t virt){return space?translate_on_root(space->root,virt):0;}
+static void destroy_user_tables(uint64_t *root){
+    for(uint16_t i4=0;i4<256;i4++){
+        uint64_t e4=root[i4];if(!(e4&VM_PRESENT))continue;
+        uint64_t *pdpt=entry_table(e4);
+        for(uint16_t i3=0;i3<512;i3++){
+            uint64_t e3=pdpt[i3];if(!(e3&VM_PRESENT)||(e3&VM_HUGE))continue;
+            uint64_t *pd=entry_table(e3);
+            for(uint16_t i2=0;i2<512;i2++){
+                uint64_t e2=pd[i2];if(!(e2&VM_PRESENT)||(e2&VM_HUGE))continue;
+                uint64_t *pt=entry_table(e2);
+                for(uint16_t i1=0;i1<512;i1++)if(pt[i1]&VM_PRESENT)pmm_free_page(phys_to_hhdm(pt[i1]&VM_ADDR));
+                pmm_free_page(pt);
+            }
+            pmm_free_page(pd);
+        }
+        pmm_free_page(pdpt);
+        root[i4]=0;
+    }
+}
+void vm_space_destroy(struct vm_space *space){
+    if(!space)return;
+    if(space->root==active_root)vm_space_activate(0);
+    destroy_user_tables(space->root);
+    pmm_free_page(space->root);
+    kfree(space);
 }
