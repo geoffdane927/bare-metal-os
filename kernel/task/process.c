@@ -53,7 +53,7 @@ int process_launch(const char *path){
     if(task_create("ELF User Process",process_entry,p,1)<0){
         vm_space_destroy(p->space);pmm_free_page(p->kernel_stack);kfree(p);return -1;
     }
-    serial_write("Loaded ");serial_write(path);log_info(" into an isolated ring-3 process.");
+    serial_write("Loaded ");serial_write(path);serial_write(" into an isolated ring-3 process.\n");
     return 0;
 }
 
