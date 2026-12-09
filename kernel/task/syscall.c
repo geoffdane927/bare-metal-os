@@ -7,6 +7,8 @@
 #define SYS_CLOSE      6
 #define SYS_FILE_READ  7
 #define SYS_FILE_WRITE 8
+#define SYS_SLEEP      9
+#define SYS_GETPID     10
 #define USER_LIMIT 0x0000800000000000ULL
 static uint64_t failure(void){return (uint64_t)(int64_t)-1;}
 void syscall_dispatch(void *raw){
@@ -31,6 +33,14 @@ void syscall_dispatch(void *raw){
         break;
     case SYS_TICKS:
         f->rax=timer_ticks();break;
+    case SYS_SLEEP:
+        f->rax=0;
+        __asm__ volatile("sti");
+        task_sleep_ticks(f->rdi);
+        __asm__ volatile("cli");
+        break;
+    case SYS_GETPID:
+        f->rax=task_current_id();break;
     case SYS_EXIT:
         __asm__ volatile("sti");
         task_exit_current();
