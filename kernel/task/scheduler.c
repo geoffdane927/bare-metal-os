@@ -10,6 +10,10 @@ typedef struct {
     uint64_t saved_rsp;
     uint64_t stack_top;
     void *stack_page;
+    uint64_t kernel_stack_top;
+    void *kernel_stack_page;
+    void (*cleanup)(void *);
+    void *cleanup_arg;
 } task_t;
 static task_t tasks[MAX_TASKS];
 static uint32_t count;
@@ -37,11 +41,21 @@ int task_create(const char *name,void(*entry)(void*),void *arg,uint32_t interval
     t->entry=entry;t->arg=arg;t->interval=interval?interval:1;t->next=timer_ticks();t->active=true;
     t->stack_page=stack;
     t->stack_top=((uint64_t)(uintptr_t)stack+PAGE_SIZE)&~15ULL;
+    t->kernel_stack_top=t->stack_top;
     uint64_t *initial=(uint64_t *)(uintptr_t)(t->stack_top-64);
     for(int n=0;n<6;n++)initial[n]=0;
     initial[6]=(uint64_t)(uintptr_t)task_trampoline;
     t->saved_rsp=(uint64_t)(uintptr_t)initial;
     return (int)count++;
+}
+void task_set_kernel_stack_page(void *page){
+    if(!current_task||!page)return;
+    current_task->kernel_stack_page=page;
+    current_task->kernel_stack_top=((uint64_t)(uintptr_t)page+PAGE_SIZE)&~15ULL;
+}
+void task_set_cleanup(void(*cleanup)(void*),void *arg){
+    if(!current_task)return;
+    current_task->cleanup=cleanup;current_task->cleanup_arg=arg;
 }
 void scheduler_init(void){
     memset(tasks,0,sizeof(tasks));count=0;scheduler_rsp=0;scheduler_stack_rsp=0;current_task=0;
@@ -51,6 +65,15 @@ void task_yield(void){
     if(!current_task)return;
     tss_set_rsp0(scheduler_stack_rsp);
     context_switch(&current_task->saved_rsp,scheduler_rsp);
+    tss_set_rsp0(current_task->kernel_stack_top);
+}
+void task_exit_current(void) __attribute__((noreturn));
+void task_exit_current(void){
+    if(!current_task)panic("No current task to exit");
+    current_task->active=false;
+    tss_set_rsp0(scheduler_stack_rsp);
+    context_switch(&current_task->saved_rsp,scheduler_rsp);
+    panic("Exited task resumed");
 }
 void scheduler_run_once(void){
     __asm__ volatile("mov %%rsp,%0":"=r"(scheduler_stack_rsp));
@@ -60,10 +83,15 @@ void scheduler_run_once(void){
         if(t->active&&now>=t->next){
             t->next=now+t->interval;
             current_task=t;
-            tss_set_rsp0(t->stack_top);
+            tss_set_rsp0(t->kernel_stack_top);
             context_switch(&scheduler_rsp,t->saved_rsp);
             tss_set_rsp0(scheduler_stack_rsp);
             current_task=0;
+            if(!t->active){
+                if(t->cleanup)t->cleanup(t->cleanup_arg);
+                if(t->stack_page)pmm_free_page(t->stack_page);
+                memset(t,0,sizeof(*t));
+            }
         }
     }
 }
