@@ -24,3 +24,16 @@ int blockdev_write(block_device_t *device,uint64_t lba,uint32_t count,const void
     if(!device||!device->write||!buffer||!count||lba>=device->sector_count||count>device->sector_count-lba)return -1;
     return device->write(device,lba,count,buffer);
 }
+
+void blockdev_self_test(void){
+    block_device_t *device=blockdev_get("hda");
+    if(!device){log_warn("No ATA block device detected; persistent disk unavailable.");return;}
+    if(device->sector_size!=512||device->sector_count<=16){log_warn("Disk geometry is unsupported for the sector self-test.");return;}
+    uint8_t written[512],readback[512];
+    for(size_t i=0;i<sizeof(written);i++)written[i]=(uint8_t)(i*37U+0x5aU);
+    if(blockdev_write(device,8,1,written)!=0||blockdev_read(device,8,1,readback)!=0)
+        panic("ATA block device read/write self-test I/O failed");
+    if(memcmp(written,readback,sizeof(written))!=0)
+        panic("ATA block device read/write self-test mismatch");
+    log_info("ATA block device sector read/write self-test passed (LBA 8 reserved).");
+}
