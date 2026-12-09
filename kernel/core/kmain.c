@@ -31,6 +31,7 @@ void kmain(void){
     app_launch("Clock Service");
     app_launch("Kernel Console");
     if(process_launch_demo()!=0)log_warn("Ring-3 demo process could not be created.");
+    if(process_launch_fault_demo()!=0)log_warn("Ring-3 fault test process could not be created.");
     log_info("Kernel initialization complete. Entering background scheduler.");
     for(;;){scheduler_run_once();__asm__ volatile("hlt");}
 }
