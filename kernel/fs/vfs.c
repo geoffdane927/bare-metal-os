@@ -14,7 +14,7 @@ typedef struct vfs_node {
     uint8_t *data;
     size_t size,capacity;
 } vfs_node_t;
-typedef struct {vfs_node_t *node;size_t offset;bool used;} vfs_fd_t;
+typedef struct {vfs_node_t *node;size_t offset;bool used;bool disk;int disk_fd;} vfs_fd_t;
 static vfs_node_t root;
 static vfs_fd_t descriptors[VFS_MAX_FDS];
 static vfs_node_t *find_child(vfs_node_t *parent,const char *name){
@@ -68,6 +68,11 @@ int vfs_create_file(const char *path){
     return create_node(parent,name,VFS_FILE)?0:-1;
 }
 int vfs_open(const char *path,uint32_t flags){
+    if(path&&path[0]=='/'&&path[1]=='d'&&path[2]=='i'&&path[3]=='s'&&path[4]=='k'&&path[5]=='/'){
+        int disk_fd=novafs_open(path+6,flags);if(disk_fd<0)return -1;
+        for(int fd=3;fd<VFS_MAX_FDS;fd++)if(!descriptors[fd].used){memset(&descriptors[fd],0,sizeof(descriptors[fd]));descriptors[fd].used=true;descriptors[fd].disk=true;descriptors[fd].disk_fd=disk_fd;return fd;}
+        novafs_close(disk_fd);return -1;
+    }
     vfs_node_t *node=resolve(path);
     if(!node&&(flags&VFS_O_CREATE)){if(vfs_create_file(path)!=0)return -1;node=resolve(path);}
     if(!node||node->type!=VFS_FILE)return -1;
@@ -80,11 +85,12 @@ int vfs_open(const char *path,uint32_t flags){
 }
 int vfs_close(int fd){
     if(fd<3||fd>=VFS_MAX_FDS||!descriptors[fd].used)return -1;
+    if(descriptors[fd].disk){int result=novafs_close(descriptors[fd].disk_fd);memset(&descriptors[fd],0,sizeof(descriptors[fd]));return result;}
     memset(&descriptors[fd],0,sizeof(descriptors[fd]));return 0;
 }
 int vfs_read(int fd,void *buffer,size_t length){
     if(fd<3||fd>=VFS_MAX_FDS||!descriptors[fd].used||!buffer)return -1;
-    vfs_fd_t *f=&descriptors[fd];vfs_node_t *n=f->node;
+    vfs_fd_t *f=&descriptors[fd];if(f->disk)return novafs_read(f->disk_fd,buffer,length);vfs_node_t *n=f->node;
     size_t remain=n->size>f->offset?n->size-f->offset:0;
     if(length>remain)length=remain;
     if(length)memcpy(buffer,n->data+f->offset,length);
@@ -92,13 +98,14 @@ int vfs_read(int fd,void *buffer,size_t length){
 }
 int vfs_write(int fd,const void *buffer,size_t length){
     if(fd<3||fd>=VFS_MAX_FDS||!descriptors[fd].used||(!buffer&&length))return -1;
-    vfs_fd_t *f=&descriptors[fd];vfs_node_t *n=f->node;
+    vfs_fd_t *f=&descriptors[fd];if(f->disk)return novafs_write(f->disk_fd,buffer,length);vfs_node_t *n=f->node;
     if(length>VFS_FILE_CAPACITY-f->offset)return -1;
     if(!n->data){n->data=kmalloc(VFS_FILE_CAPACITY);if(!n->data)return -1;n->capacity=VFS_FILE_CAPACITY;}
     if(length)memcpy(n->data+f->offset,buffer,length);
     f->offset+=length;if(f->offset>n->size)n->size=f->offset;return (int)length;
 }
 void vfs_list(const char *path){
+    if(path&&strcmp(path,"/disk")==0){novafs_list();return;}
     vfs_node_t *dir=resolve(path);if(!dir||dir->type!=VFS_DIRECTORY){serial_write("not a directory\n");return;}
     for(vfs_node_t *n=dir->child;n;n=n->next){serial_write(n->name);if(n->type==VFS_DIRECTORY)serial_putc('/');serial_putc(' ');}
     serial_putc('\n');
@@ -106,7 +113,7 @@ void vfs_list(const char *path){
 void vfs_init(void){
     memset(&root,0,sizeof(root));memset(descriptors,0,sizeof(descriptors));
     root.name[0]='/';root.name[1]=0;root.type=VFS_DIRECTORY;
-    if(vfs_mkdir("/system")||vfs_mkdir("/home")||vfs_mkdir("/tmp"))panic("Cannot initialize RAM filesystem directories");
+    if(vfs_mkdir("/system")||vfs_mkdir("/home")||vfs_mkdir("/tmp")||vfs_mkdir("/disk"))panic("Cannot initialize RAM filesystem directories");
     int fd=vfs_open("/system/motd.txt",VFS_O_CREATE);
     if(fd<0)panic("Cannot create RAM filesystem message");
     static const char welcome[]="Welcome to NovaOS. This is the in-memory filesystem.\n";
