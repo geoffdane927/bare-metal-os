@@ -45,27 +45,33 @@ void pmm_init(struct limine_memmap_response *map,uint64_t hhdm){
     log_info("Physical frame allocator ready (bitmap allocator with free support).");
 }
 void *pmm_alloc_page(void){
-    if(!free_pages)return 0;
+    uint64_t flags=irq_save();
+    if(!free_pages){irq_restore(flags);return 0;}
     for(uint64_t pass=0;pass<2;pass++){
         uint64_t begin=pass?256:search_hint;
         uint64_t end=pass?search_hint:PMM_MAX_PAGES;
         for(uint64_t p=begin;p<end;p++)if(!bit_used(p)){
             set_used(p);free_pages--;search_hint=p+1;
             void *v=(void *)(uintptr_t)(hhdm_base+p*PAGE_SIZE);
-            memset(v,0,PAGE_SIZE);return v;
+            memset(v,0,PAGE_SIZE);
+            irq_restore(flags);
+            return v;
         }
     }
+    irq_restore(flags);
     return 0;
 }
 void pmm_free_page(void *page){
     if(!page)return;
+    uint64_t flags=irq_save();
     uint64_t v=(uint64_t)(uintptr_t)page;
-    if(v<hhdm_base)return;
+    if(v<hhdm_base){irq_restore(flags);return;}
     uint64_t phys=v-hhdm_base;
-    if((phys&(PAGE_SIZE-1))||phys>=PMM_MAX_PHYS)return;
+    if((phys&(PAGE_SIZE-1))||phys>=PMM_MAX_PHYS){irq_restore(flags);return;}
     uint64_t p=phys/PAGE_SIZE;
-    if(p<256||!bit_used(p))return;
+    if(p<256||!bit_used(p)){irq_restore(flags);return;}
     set_free(p);free_pages++;if(p<search_hint)search_hint=p;
+    irq_restore(flags);
 }
 void pmm_free_phys_page(uint64_t phys){if(phys<PMM_MAX_PHYS)pmm_free_page((void *)(uintptr_t)(hhdm_base+phys));}
 uint64_t pmm_virt_to_phys(const void *ptr){uint64_t v=(uint64_t)(uintptr_t)ptr;return v>=hhdm_base?v-hhdm_base:0;}
