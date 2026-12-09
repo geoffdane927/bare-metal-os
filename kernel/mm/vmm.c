@@ -143,3 +143,22 @@ void vm_self_test(void){
     vm_space_destroy(space);
     log_info("Virtual address-space create/map/activate/translate/destroy self-test passed.");
 }
+
+static uint64_t *leaf_on_root(uint64_t *root,uint64_t virt){
+    if(!root||!canonical(virt))return 0;
+    uint16_t i4=(virt>>39)&0x1ff,i3=(virt>>30)&0x1ff,i2=(virt>>21)&0x1ff,i1=(virt>>12)&0x1ff;
+    uint64_t e4=root[i4];if(!(e4&VM_PRESENT))return 0;
+    uint64_t *pdpt=entry_table(e4);uint64_t e3=pdpt[i3];if(!(e3&VM_PRESENT)||(e3&VM_HUGE))return 0;
+    uint64_t *pd=entry_table(e3);uint64_t e2=pd[i2];if(!(e2&VM_PRESENT)||(e2&VM_HUGE))return 0;
+    uint64_t *pt=entry_table(e2);return &pt[i1];
+}
+bool vm_space_access_ok(vm_space_t *space,uint64_t virt,size_t length,bool write){
+    if(!space||virt>=0x0000800000000000ULL||virt+length<virt||virt+length>0x0000800000000000ULL)return false;
+    uint64_t end=virt+length,cur=virt;
+    while(cur<end){
+        uint64_t *leaf=leaf_on_root(space->root,cur);
+        if(!leaf||!(*leaf&VM_PRESENT)||!(*leaf&VM_USER)||(write&&!(*leaf&VM_WRITE)))return false;
+        cur=(cur&~(PAGE_SIZE-1))+PAGE_SIZE;
+    }
+    return true;
+}
