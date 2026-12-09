@@ -29,9 +29,9 @@ int elf_load(vm_space_t *space,const void *image,size_t image_size,uint64_t *ent
     for(uint16_t i=0;i<eh->phnum;i++){
         const elf64_program_header_t *ph=(const elf64_program_header_t *)(bytes+eh->phoff+(uint64_t)i*sizeof(*ph));
         if(ph->type!=ELF_PT_LOAD)continue;
-        if(ph->filesz>ph->memsz||ph->offset>image_size||ph->filesz>image_size-ph->offset||ph->vaddr< PAGE_SIZE||ph->vaddr+ph->memsz<ph->vaddr||ph->vaddr+ph->memsz>ELF_USER_LIMIT)return -1;
+        if((ph->flags&(ELF_PF_W|ELF_PF_X))==(ELF_PF_W|ELF_PF_X)||ph->filesz>ph->memsz||ph->offset>image_size||ph->filesz>image_size-ph->offset||ph->vaddr< PAGE_SIZE||ph->vaddr+ph->memsz<ph->vaddr||ph->vaddr+ph->memsz>ELF_USER_LIMIT)return -1;
         if(ph->align>1&&((ph->align&(ph->align-1))||((ph->vaddr-ph->offset)&(ph->align-1))))return -1;
-        if((ph->flags&ELF_PF_X)&&eh->entry>=ph->vaddr&&eh->entry<ph->vaddr+ph->memsz)entry_executable=true;
+        if((ph->flags&ELF_PF_X)&&ph->filesz&&eh->entry>=ph->vaddr&&eh->entry<ph->vaddr+ph->filesz)entry_executable=true;
         uint64_t start=ph->vaddr&~(PAGE_SIZE-1);
         uint64_t end=(ph->vaddr+ph->memsz+PAGE_SIZE-1)&~(PAGE_SIZE-1);
         if(end<start)return -1;
