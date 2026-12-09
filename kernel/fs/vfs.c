@@ -133,5 +133,12 @@ void vfs_init(void){
     fd=vfs_open("/system/demo.elf",VFS_O_CREATE|VFS_O_TRUNC);
     if(fd<0||vfs_write(fd,_binary_user_demo_elf_start,elf_size)!=(int)elf_size)panic("Cannot install demo ELF in RAM filesystem");
     vfs_close(fd);
-    log_info("VFS initialized with RAM filesystem backend and embedded user ELF.");
+    fd=vfs_open("/disk/demo.elf",0);
+    if(fd>=0){vfs_close(fd);}
+    else{
+        fd=vfs_open("/disk/demo.elf",VFS_O_CREATE);
+        if(fd>=0){if(vfs_write(fd,_binary_user_demo_elf_start,elf_size)!=(int)elf_size)panic("Cannot persist demo ELF");vfs_close(fd);log_info("Installed /disk/demo.elf on persistent storage.");}
+        else log_warn("Persistent demo ELF unavailable; using RAM copy.");
+    }
+    log_info("VFS initialized with RAM filesystem and persistent disk mount.");
 }
