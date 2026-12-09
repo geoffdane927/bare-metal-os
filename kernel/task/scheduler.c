@@ -21,14 +21,21 @@ static uint64_t scheduler_rsp;
 static uint64_t scheduler_stack_rsp;
 static task_t *current_task;
 extern void context_switch(uint64_t *old_rsp,uint64_t new_rsp);
+static uint64_t save_and_disable_interrupts(void){
+    uint64_t flags;__asm__ volatile("pushfq; popq %0; cli":"=r"(flags)::"memory");return flags;
+}
+static void restore_interrupts(uint64_t flags){if(flags&(1ULL<<9))__asm__ volatile("sti":::"memory");}
 static void task_trampoline(void) __attribute__((noreturn));
 static void task_trampoline(void){
+    __asm__ volatile("sti":::"memory");
     for(;;){
         task_t *t=current_task;
         if(!t||!t->active)panic("Invalid task context");
         t->entry(t->arg);
+        uint64_t flags=save_and_disable_interrupts();
         tss_set_rsp0(scheduler_stack_rsp);
         context_switch(&t->saved_rsp,scheduler_rsp);
+        restore_interrupts(flags);
     }
 }
 int task_create(const char *name,void(*entry)(void*),void *arg,uint32_t interval){
@@ -59,23 +66,34 @@ void task_set_cleanup(void(*cleanup)(void*),void *arg){
 }
 void scheduler_init(void){
     memset(tasks,0,sizeof(tasks));count=0;scheduler_rsp=0;scheduler_stack_rsp=0;current_task=0;
-    log_info("Stackful cooperative scheduler initialized (one kernel stack per task).");
+    log_info("Preemptive stackful scheduler initialized (per-task kernel stacks).");
 }
 void task_yield(void){
     if(!current_task)return;
+    uint64_t flags=save_and_disable_interrupts();
     tss_set_rsp0(scheduler_stack_rsp);
     context_switch(&current_task->saved_rsp,scheduler_rsp);
     tss_set_rsp0(current_task->kernel_stack_top);
+    restore_interrupts(flags);
 }
 void task_exit_current(void) __attribute__((noreturn));
 void task_exit_current(void){
     if(!current_task)panic("No current task to exit");
     current_task->active=false;
+    (void)save_and_disable_interrupts();
     tss_set_rsp0(scheduler_stack_rsp);
     context_switch(&current_task->saved_rsp,scheduler_rsp);
     panic("Exited task resumed");
 }
+void scheduler_preempt(void){
+    if(!current_task)return;
+    task_t *t=current_task;
+    tss_set_rsp0(scheduler_stack_rsp);
+    context_switch(&t->saved_rsp,scheduler_rsp);
+    tss_set_rsp0(t->kernel_stack_top);
+}
 void scheduler_run_once(void){
+    __asm__ volatile("cli":::"memory");
     __asm__ volatile("mov %%rsp,%0":"=r"(scheduler_stack_rsp));
     uint64_t now=timer_ticks();
     for(uint32_t i=0;i<count;i++){
@@ -94,4 +112,5 @@ void scheduler_run_once(void){
             }
         }
     }
+    __asm__ volatile("sti":::"memory");
 }
