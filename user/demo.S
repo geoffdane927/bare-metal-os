@@ -56,7 +56,7 @@ greeting:
     .ascii "NovaOS ELF user process says hello!\r\n"
 greeting_end:
 file_path:
-    .asciz "/home/message.txt"
+    .asciz "/disk/message.txt"
 file_payload:
     .ascii "ELF loader + VFS readback passed!\r\n"
 file_payload_end:
