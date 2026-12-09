@@ -21,7 +21,7 @@ void kmain(void){
     apps_init();
     app_list();
     app_launch("System Monitor");
-    app_launch("Clock Service");
+    app_launch("Clock Service");\n    if(process_launch_demo()!=0)log_warn("Ring-3 demo process could not be created.");
     log_info("Kernel initialization complete. Entering background scheduler.");
     for(;;){scheduler_run_once();__asm__ volatile("hlt");}
 }
