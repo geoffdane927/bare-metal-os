@@ -17,6 +17,7 @@ struct interrupt_frame { uint64_t rip,cs,flags,rsp,ss; };
 void timer_irq_handler(struct interrupt_frame *frame) __attribute__((interrupt));
 extern void *isr_stub_table[32];
 void exception_dispatch(void *frame) __attribute__((noreturn));
+uint64_t irq_save(void); void irq_restore(uint64_t flags);
 void pic_eoi(void); void keyboard_init(void); int keyboard_getchar(void);
 void keyboard_irq_handler(struct interrupt_frame *frame) __attribute__((interrupt));
 void ata_init(void); void pci_init(void); size_t pci_device_count(void); void pci_list(void);
