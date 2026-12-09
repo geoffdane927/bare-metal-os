@@ -19,6 +19,7 @@ void kmain(void){
     vfs_list("/");
     keyboard_init();
     timer_init(100);
+    shell_init();
     scheduler_init();
     apps_init();
     app_list();
@@ -26,5 +27,5 @@ void kmain(void){
     app_launch("Clock Service");
     if(process_launch_demo()!=0)log_warn("Ring-3 demo process could not be created.");
     log_info("Kernel initialization complete. Entering background scheduler.");
-    for(;;){scheduler_run_once();__asm__ volatile("hlt");}
+    for(;;){shell_poll();scheduler_run_once();__asm__ volatile("hlt");}
 }
