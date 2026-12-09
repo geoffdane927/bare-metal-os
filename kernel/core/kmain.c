@@ -19,6 +19,7 @@ void kmain(void){
     vfs_init();
     vfs_list("/");
     keyboard_init();
+    ata_init();
     timer_init(100);
     shell_init();
     scheduler_init();
