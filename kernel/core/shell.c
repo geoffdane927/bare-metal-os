@@ -78,3 +78,5 @@ void shell_poll(void){
     while((c=serial_getchar())>=0)handle_character(c);
     while((c=keyboard_getchar())>=0)handle_character(c);
 }
+
+void console_task(void *arg){(void)arg;shell_poll();}
