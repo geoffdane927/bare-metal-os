@@ -18,4 +18,5 @@ block_device_t *blockdev_get(const char *name);
 size_t blockdev_count(void);
 int blockdev_read(block_device_t *device,uint64_t lba,uint32_t count,void *buffer);
 int blockdev_write(block_device_t *device,uint64_t lba,uint32_t count,const void *buffer);
+void blockdev_self_test(void);
 #endif
