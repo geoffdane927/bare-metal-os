@@ -25,11 +25,20 @@ static void serial_hex(uint64_t value){
 }
 void exception_dispatch(void *raw) {
     struct exception_frame *f=(struct exception_frame *)raw;
-    serial_write("\n[FATAL] CPU exception: ");
-    if(f->vector<32) serial_write(exception_names[f->vector]); else serial_write("Unknown");
+    bool from_user=(f->cs&3)==3&&task_current_address_space()!=0;
+    serial_write(from_user?"\n[process] CPU exception: ":"\n[FATAL] CPU exception: ");
+    if(f->vector<32)serial_write(exception_names[f->vector]);else serial_write("Unknown");
     serial_write(" vector=0x");serial_hex(f->vector);
     serial_write(" error=0x");serial_hex(f->error);
     serial_write(" rip=0x");serial_hex(f->rip);
+    if(f->vector==14){
+        uint64_t fault_address;
+        __asm__ volatile("mov %%cr2,%0":"=r"(fault_address));
+        serial_write(" cr2=0x");serial_hex(fault_address);
+    }
     serial_write("\n");
-    panic("Unhandled processor exception");
+    if(from_user){
+        task_exit_current();
+    }
+    panic("Unhandled kernel processor exception");
 }
