@@ -120,3 +120,26 @@ void vm_space_destroy(struct vm_space *space){
     pmm_free_page(space->root);
     kfree(space);
 }
+
+void vm_self_test(void){
+    vm_space_t *space=vm_space_create();
+    if(!space)panic("Unable to create test address space");
+    void *page=pmm_alloc_page();
+    if(!page){vm_space_destroy(space);panic("Unable to allocate test user page");}
+    uint64_t phys=pmm_virt_to_phys(page);
+    uint64_t flags=VM_FLAG_USER|VM_FLAG_WRITE;
+    if(cpu_nx_enabled())flags|=VM_FLAG_NO_EXECUTE;
+    if(vm_space_map_page(space,0x00400000,phys,flags)!=0){
+        pmm_free_page(page);vm_space_destroy(space);panic("Unable to map test user page");
+    }
+    if(vm_space_translate(space,0x00400000)!=phys){
+        vm_space_destroy(space);panic("User page translation test failed");
+    }
+    vm_space_activate(space);
+    volatile uint64_t *probe=(volatile uint64_t *)(uintptr_t)0x00400000;
+    *probe=0x4e4f56414f534f53ULL;
+    if(*probe!=0x4e4f56414f534f53ULL)panic("User page read/write test failed");
+    vm_space_activate(0);
+    vm_space_destroy(space);
+    log_info("Virtual address-space create/map/activate/translate/destroy self-test passed.");
+}
