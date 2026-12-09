@@ -20,7 +20,8 @@ static void write_hex(uint64_t value) {
     for(int i=0;i<16;i++) out[17-i]=digits[(value>>(i*4))&15];
     serial_write(out);
 }
-void exception_dispatch(void *raw) {\n    struct exception_frame *f=(struct exception_frame *)raw;
+void exception_dispatch(void *raw) {
+    struct exception_frame *f=(struct exception_frame *)raw;
     serial_write("\n[FATAL] CPU exception: ");
     if(f->vector<32) serial_write(exception_names[f->vector]); else serial_write("Unknown");
     serial_write("\n vector="); write_hex(f->vector);
