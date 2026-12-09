@@ -7,7 +7,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install cross compiler
-        run: sudo apt-get update && sudo apt-get install -y gcc-x86-64-linux-gnu binutils-x86-64-linux-gnu make
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential gcc-x86-64-linux-gnu binutils-x86-64-linux-gnu xorriso git
       - name: Compile kernel ELF
         run: make build/kernel.elf CROSS=x86_64-linux-gnu-
+      - name: Create bootable ISO
+        run: make iso CROSS=x86_64-linux-gnu-
