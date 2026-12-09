@@ -14,7 +14,9 @@ void kmain(void){
     gdt_init();
     interrupts_init();
     pci_init();
+    ata_init();
     heap_init();
+    block_self_test();
     vm_self_test();
     vfs_init();
     vfs_list("/");
