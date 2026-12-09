@@ -27,6 +27,7 @@ jobs:
           cat build/serial.log
           grep -q "Kernel initialization complete" build/serial.log
           grep -q "NovaOS ring-3 process says hello!" build/serial.log
+          grep -q "VFS ring-3 readback passed!" build/serial.log
           grep -q "Ring-3 process exited" build/serial.log
       - name: Upload bootable ISO
         uses: actions/upload-artifact@v4
