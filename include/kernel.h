@@ -8,10 +8,12 @@
 #define ARRAY_LEN(a) (sizeof(a)/sizeof((a)[0]))
 struct interrupt_frame { uint64_t rip,cs,flags,rsp,ss; };
 void timer_irq_handler(struct interrupt_frame *frame) __attribute__((interrupt));
+void *isr_stub_table[32];
+void exception_dispatch(void *frame) __attribute__((noreturn));
 void serial_init(void); void serial_write(const char *s); void serial_putc(char c);
 void log_info(const char *s); void log_warn(const char *s); void panic(const char *s) __attribute__((noreturn));
 void framebuffer_init(struct limine_framebuffer *fb); void framebuffer_splash(void);
-void pmm_init(struct limine_memmap_response *map,uint64_t hhdm); void *pmm_alloc_page(void); uint64_t pmm_pages_total(void);
+void pmm_init(struct limine_memmap_response *map,uint64_t hhdm); void *pmm_alloc_page(void); void pmm_free_page(void *page); uint64_t pmm_pages_total(void); uint64_t pmm_pages_free(void);
 void heap_init(void); void *kmalloc(size_t n); void kfree(void *p);
 void cpu_init(void); void interrupts_init(void); void timer_init(uint32_t hz); uint64_t timer_ticks(void);
 void scheduler_init(void); int task_create(const char *name,void (*entry)(void *),void *arg,uint32_t interval); void scheduler_run_once(void);
