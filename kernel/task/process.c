@@ -28,14 +28,15 @@ int process_launch(const char *path){
     memset(p,0,sizeof(*p));
     p->space=vm_space_create();
     if(!p->space){kfree(p);return -1;}
-    uint8_t image[2048];
+    uint8_t *image=kmalloc(2048);
+    if(!image){vm_space_destroy(p->space);kfree(p);return -1;}
     int fd=vfs_open(path,0);
-    if(fd<0){vm_space_destroy(p->space);kfree(p);return -1;}
-    int image_size=vfs_read(fd,image,sizeof(image));
+    if(fd<0){kfree(image);vm_space_destroy(p->space);kfree(p);return -1;}
+    int image_size=vfs_read(fd,image,2048);
     vfs_close(fd);
-    if(image_size<=0||elf_load(p->space,image,(size_t)image_size,&p->entry)!=0){
-        vm_space_destroy(p->space);kfree(p);return -1;
-    }
+    int load_result=image_size>0?elf_load(p->space,image,(size_t)image_size,&p->entry):-1;
+    kfree(image);
+    if(load_result!=0){vm_space_destroy(p->space);kfree(p);return -1;}
     void *stack=pmm_alloc_page();
     p->kernel_stack=pmm_alloc_page();
     if(!stack||!p->kernel_stack){
