@@ -37,6 +37,7 @@ static int save_metadata(void){
 static int format_disk(void){
     memset(bitmap,0,sizeof(bitmap));memset(inodes,0,sizeof(inodes));
     for(uint32_t i=0;i<17;i++)bit_set(i);
+    bit_set(total_sectors-1);
     inodes[0].used=1;inodes[0].type=2;inodes[0].parent=0;memcpy(inodes[0].name,"/",2);
     novafs_super_t sb;memset(&sb,0,sizeof(sb));memcpy(sb.magic,NOVAFS_MAGIC,7);
     sb.version=1;sb.sector_size=512;sb.total_sectors=total_sectors;
@@ -54,6 +55,8 @@ static int mount_disk(void){
     total_sectors=sb.total_sectors;
     if(blockdev_read(disk,1,NOVAFS_BITMAP_SECTORS,bitmap)!=0||blockdev_read(disk,9,NOVAFS_INODE_SECTORS,inodes)!=0)return -1;
     if(!inodes[0].used||inodes[0].type!=2)return -1;
+    bit_set(total_sectors-1);
+    if(save_metadata()!=0)return -1;
     return 0;
 }
 void novafs_init(block_device_t *device){
