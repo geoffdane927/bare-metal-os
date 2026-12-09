@@ -70,7 +70,8 @@ static int mount_disk(void){
         while(name_length<sizeof(node->name)&&node->name[name_length])name_length++;
         if(!name_length||name_length==sizeof(node->name))return -1;
         for(size_t n=0;n<name_length;n++)if(node->name[n]=='/')return -1;
-        for(uint16_t j=1;j<i;j++)if(inodes[j].used){\n            if(strcmp(inodes[j].name,node->name)==0)return -1;\n            uint32_t other_start=inodes[j].start_sector;\n            uint32_t other_end=other_start+inodes[j].sector_count;\n            uint32_t this_end=node->start_sector+node->sector_count;\n            if(node->start_sector<other_end&&other_start<this_end)return -1;\n        }
+        for(uint16_t j=1;j<i;j++)if(inodes[j].used){
+            if(strcmp(inodes[j].name,node->name)==0)return -1;\n            uint32_t other_start=inodes[j].start_sector;\n            uint32_t other_end=other_start+inodes[j].sector_count;\n            uint32_t this_end=node->start_sector+node->sector_count;\n            if(node->start_sector<other_end&&other_start<this_end)return -1;\n        }
         for(uint32_t s=0;s<node->sector_count;s++)if(!bit_used(node->start_sector+s))return -1;
     }
     bit_set(total_sectors-1);
