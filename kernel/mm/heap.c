@@ -11,9 +11,10 @@ static bool heap_add_page(void){
 }
 void heap_init(void){blocks=0;if(!heap_add_page())panic("Cannot initialize heap");log_info("Kernel heap initialized (reusable page-backed allocator).");}
 void *kmalloc(size_t n){
+    uint64_t flags=irq_save();
     if(!n)n=1;
     n=(n+15)&~(size_t)15;
-    if(n>PAGE_SIZE-sizeof(heap_block_t))return 0;
+    if(n>PAGE_SIZE-sizeof(heap_block_t)){irq_restore(flags);return 0;}
     if(!blocks)heap_init();
     for(;;){
         for(heap_block_t *b=blocks;b;b=b->next){
@@ -23,14 +24,17 @@ void *kmalloc(size_t n){
                 heap_block_t *split=(heap_block_t *)((uint8_t *)(b+1)+n);
                 split->magic=HEAP_MAGIC;split->size=b->size-n-sizeof(*split);split->free=true;split->next=b->next;b->next=split;b->size=n;
             }
-            b->free=false;return (void *)(b+1);
+            b->free=false;void *result=(void *)(b+1);irq_restore(flags);return result;
         }
-        if(!heap_add_page())return 0;
+        if(!heap_add_page()){irq_restore(flags);return 0;}
     }
 }
 void kfree(void *p){
     if(!p)return;
+    uint64_t flags=irq_save();
     heap_block_t *b=((heap_block_t *)p)-1;
     if(b->magic!=HEAP_MAGIC||b->free)panic("Invalid or duplicate kernel heap free");
     b->free=true;
+    if(b->next&&b->next->magic==HEAP_MAGIC&&b->next->free&&(uint8_t *)(b+1)+b->size==(uint8_t *)b->next){b->size+=sizeof(*b)+b->next->size;b->next=b->next->next;}
+    irq_restore(flags);
 }
