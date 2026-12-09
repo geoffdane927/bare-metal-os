@@ -20,6 +20,9 @@ NovaOS is a freestanding x86-64 kernel loaded by Limine.
 - The framebuffer driver draws the boot splash.
 - The PS/2 keyboard driver handles set-1 make/break codes via IRQ1 and places translated ASCII characters into a small non-blocking queue. Extended keys and advanced keyboard layouts are not implemented.
 - The serial driver exposes non-blocking COM1 input so the same command console works from a terminal connected to QEMU's serial port.
+- kernel/drivers/pci.c scans PCI configuration space and records device IDs, class codes, and BAR values for inspection.
+
+The console's pci command lists discovered PCI devices. This is enumeration only; no PCI BAR assignment, interrupt routing, or device-specific driver binding is implemented yet.
 
 ## Memory
 
