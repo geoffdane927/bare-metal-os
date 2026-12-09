@@ -37,7 +37,7 @@ NovaOS is a freestanding x86-64 kernel loaded by Limine.
 - Each task can own a separate `vm_space_t`; the scheduler activates that address space while the task runs and restores the kernel root while scheduling other tasks.
 - `kernel/task/syscall.c` implements the initial `int 0x80` ABI: serial write, yield, timer ticks, exit, and filesystem open/read/write/close.
 - `kernel/task/elf.c` validates ELF64 headers and maps static `PT_LOAD` segments into a process address space. It supports simple static executables; it does not implement dynamic linking or relocations.
-- `kernel/task/process.c` loads `/system/demo.elf` from the VFS, creates a user stack and a separate kernel syscall stack, then starts the program at ring 3.
+- `kernel/task/process.c` loads an ELF executable from an arbitrary VFS path, creates a user stack and a separate kernel syscall stack, then starts the program at ring 3. The boot demo prefers `/disk/demo.elf` and falls back to `/system/demo.elf`.
 - Process exit returns to the scheduler, which runs cleanup and releases the task's kernel stack. The process cleanup destroys its address space and releases its syscall stack.
 
 ## Filesystems and storage
@@ -52,7 +52,7 @@ The filesystem is an early implementation, not a robust production disk format. 
 
 ## Terminal
 
-- `kernel/core/shell.c` implements a keyboard-driven command shell with `help`, `ls`, `cat`, `touch`, `mkdir`, `write`, `apps`, `mem`, `uptime`, and `clear`.
+- `kernel/core/shell.c` implements a keyboard/serial-driven command shell with `help`, `ls`, `cat`, `touch`, `mkdir`, `write`, `exec`, `ps`, `apps`, `mem`, `uptime`, `pci`, and `clear`.
 - The shell is a scheduled kernel task and currently prints through COM1 serial. It is not yet a framebuffer text console.
 
 ## Roadmap
