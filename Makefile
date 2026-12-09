@@ -1,0 +1,38 @@
+CROSS ?= x86_64-elf-
+CC := $(CROSS)gcc
+LD := $(CROSS)ld
+CFLAGS := -std=gnu11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-stack-protector -fno-pic -fno-pie -m64 -mno-red-zone -mgeneral-regs-only -mcmodel=kernel -Iinclude
+ASFLAGS := -m64 -ffreestanding -fno-pic -fno-pie -mno-red-zone
+LDFLAGS := -nostdlib -z max-page-size=0x1000 -T linker.ld
+SOURCES := $(shell find kernel -name '*.c')
+OBJECTS := $(patsubst kernel/%.c,build/%.o,$(SOURCES)) build/arch/x86_64/boot.o
+.PHONY: all clean iso run toolchain-check limine
+all: iso
+toolchain-check:
+	@command -v $(CC) >/dev/null || (echo "Missing $(CC). Set CROSS= to your cross compiler prefix."; exit 1)
+	@command -v xorriso >/dev/null || (echo "Missing xorriso."; exit 1)
+	@command -v qemu-system-x86_64 >/dev/null || echo "Note: QEMU is optional; install qemu-system-x86 to run."
+build/%.o: kernel/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+build/arch/x86_64/boot.o: kernel/arch/x86_64/boot.S
+	@mkdir -p $(dir $@)
+	$(CC) $(ASFLAGS) -c $< -o $@
+build/kernel.elf: $(OBJECTS) linker.ld
+	$(LD) $(LDFLAGS) -o $@ $(OBJECTS)
+limine:
+	@test -d vendor/limine || (mkdir -p vendor && git clone https://github.com/limine-bootloader/limine.git --branch=v8.x-binary --depth=1 vendor/limine)
+	$(MAKE) -C vendor/limine
+iso: build/kernel.elf limine
+	rm -rf build/iso_root && mkdir -p build/iso_root/boot/limine
+	cp build/kernel.elf build/iso_root/boot/kernel.elf
+	cp limine.conf build/iso_root/limine.conf
+	cp vendor/limine/limine-bios.sys vendor/limine/limine-bios-cd.bin vendor/limine/limine-uefi-cd.bin build/iso_root/boot/limine/
+	mkdir -p build/iso_root/EFI/BOOT
+	cp vendor/limine/BOOTX64.EFI build/iso_root/EFI/BOOT/BOOTX64.EFI
+	xorriso -as mkisofs -R -r -J -b boot/limine/limine-bios-cd.bin -no-emul-boot -boot-load-size 4 -boot-info-table --efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image --protective-msdos-label build/iso_root -o build/novaos.iso
+	vendor/limine/limine bios-install build/novaos.iso
+run: iso
+	qemu-system-x86_64 -M q35 -m 512M -cdrom build/novaos.iso -serial stdio -no-reboot -no-shutdown
+clean:
+	rm -rf build
