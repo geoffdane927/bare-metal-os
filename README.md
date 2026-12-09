@@ -15,14 +15,14 @@ NovaOS is an original x86-64 hobby operating system. This repository is building
 - Physical frame allocator with a bitmap, allocation and free
 - Virtual-memory map, unmap, and address-translation API
 - Page-backed kernel heap with reusable blocks and free
-- Cooperative timer-paced background-task scheduler
+- Stackful cooperative timer-paced task scheduler with one kernel stack per task
 - Built-in app registry and sample background services
 - Panic path and freestanding utility routines
 - GitHub Actions builds the kernel and bootable ISO
 
 ### Applications and tasks
 
-The built-in app framework currently launches trusted kernel callbacks as scheduled tasks. This is useful for testing the scheduler and service architecture, but it is **not** a sandbox and does not yet load arbitrary ELF binaries or provide ring-3 process isolation. Kernel callbacks must return quickly and must never block waiting for user input.
+The built-in app framework currently launches trusted kernel callbacks as scheduled tasks. Each task has its own kernel stack and can cooperatively yield to the scheduler. This is useful for testing the scheduler and service architecture, but it is **not** a sandbox and does not yet load arbitrary ELF binaries or provide ring-3 process isolation. Kernel callbacks must return quickly and must never block waiting for user input.
 
 ## Build on Windows 10/11
 
