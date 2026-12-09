@@ -16,13 +16,20 @@ NovaOS is a freestanding x86-64 kernel loaded by Limine.
 ## Drivers
 
 - COM1 serial output is used for early diagnostics, syscall write, and the interactive shell.
-- `kernel/core/shell.c` implements a keyboard-driven command shell with `help`, `ls`, `cat`, `touch`, `mkdir`, `write`, `apps`, `mem`, `uptime`, and `clear`.
+- `kernel/core/shell.c` implements a serial/keyboard command shell with help, ls, cat, touch, mkdir, write, apps, run, mem, uptime, pci, and clear.
 - The framebuffer driver draws the boot splash.
 - The PS/2 keyboard driver handles set-1 make/break codes via IRQ1 and places translated ASCII characters into a small non-blocking queue. Extended keys and advanced keyboard layouts are not implemented.
 - The serial driver exposes non-blocking COM1 input so the same command console works from a terminal connected to QEMU's serial port.
 - kernel/drivers/pci.c scans PCI configuration space and records device IDs, class codes, and BAR values for inspection.
+- kernel/drivers/ata_pio.c exposes a primary-master ATA PIO disk through the block-device registry. The driver currently uses LBA28 and 512-byte sectors.
 
 The console's pci command lists discovered PCI devices. This is enumeration only; no PCI BAR assignment, interrupt routing, or device-specific driver binding is implemented yet.
+
+## Filesystems and block I/O
+
+- kernel/drivers/blockdev.c provides a small block-device registry with bounded sector reads and writes.
+- kernel/fs/novafs.c implements NovaFS, a persistent single-root filesystem with a sector bitmap, fixed inode table, and bounded file extents. It mounts the attached disk at /disk; it is intentionally simpler than FAT/ext2 and currently has no directories inside the disk volume.
+- The RAM VFS remains the system filesystem and routes /disk paths to NovaFS. The QEMU boot test checks ATA detection, sector read/write, filesystem mount, and the ring-3 file round trip.
 
 ## Memory
 
@@ -44,7 +51,7 @@ The console's pci command lists discovered PCI devices. This is enumeration only
 - kernel/task/syscall.c implements the initial int 0x80 ABI: serial write, yield, timer ticks, exit, and RAM-filesystem open/read/write/close. User buffers are checked against the active process mappings before kernel access.
 - User-mode CPU exceptions are logged and terminate the current process. Kernel-mode exceptions remain fatal.
 - Task exit returns to the scheduler, which runs cleanup and releases the task's kernel stack. Process cleanup destroys its address space and releases its syscall stack.
-- kernel/fs/vfs.c provides a small RAM-backed VFS with directory lookup, file descriptors, and bounded file storage. It is volatile and has no block-device backend yet.
+- kernel/fs/vfs.c provides a small RAM-backed VFS with directory lookup, file descriptors, and bounded file storage. The root RAM filesystem is volatile; /disk is backed by NovaFS on the ATA disk.
 
 The integration demo writes a greeting through a ring-3 syscall, creates a file, writes data, yields, reopens and reads the file, prints the readback, and exits. GitHub Actions boots the ISO in QEMU and checks the serial log for these milestones.
 
@@ -52,7 +59,7 @@ This is a compact first user-mode implementation, not a mature process subsystem
 
 ## Roadmap to a general-purpose kernel
 
-1. Add a block-device interface and persistent filesystem.
+1. Harden NovaFS with recovery/journaling and add directory support.
 2. Expand process lifecycle, per-process file descriptors, IPC, synchronization, and resource limits.
 3. Add a kernel terminal and shell.
 4. Add PCI enumeration and broader device drivers, then networking and SMP.
