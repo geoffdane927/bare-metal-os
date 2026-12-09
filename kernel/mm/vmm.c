@@ -35,7 +35,7 @@ int vm_map_page(uint64_t virt,uint64_t phys,uint64_t flags){
     uint64_t *pd=walk_next(pdpt,i3,true,user);if(!pd)return -1;
     uint64_t *pt=walk_next(pd,i2,true,user);if(!pt)return -1;
     if(pt[i1]&VM_PRESENT)return -1;
-    pt[i1]=(phys&VM_ADDR)|(flags&0xfff)|VM_PRESENT;
+    pt[i1]=(phys&VM_ADDR)|(flags&(0xfff|VM_FLAG_NO_EXECUTE))|VM_PRESENT;
     __asm__ volatile("invlpg (%0)"::"r"((void *)(uintptr_t)virt):"memory");
     return 0;
 }
