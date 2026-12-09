@@ -33,6 +33,7 @@ void scheduler_init(void); void task_yield(void); void task_set_kernel_stack_pag
 void task_set_address_space(vm_space_t *space); vm_space_t *task_current_address_space(void); int process_launch_demo(void);
 int elf_load(vm_space_t *space,const void *image,size_t image_size,uint64_t *entry_out);
 int vfs_mkdir(const char *path); int vfs_create_file(const char *path); void vfs_init(void); int vfs_open(const char *path,uint32_t flags); int vfs_close(int fd); int vfs_read(int fd,void *buffer,size_t length); int vfs_write(int fd,const void *buffer,size_t length); void vfs_list(const char *path);
-void shell_init(void); void shell_poll(void);\nvoid apps_init(void); int app_launch(const char *name); void app_list(void);
+void shell_init(void); void shell_poll(void);
+void apps_init(void); int app_launch(const char *name); void app_list(void);
 void *memset(void *d,int c,size_t n); void *memcpy(void *d,const void *s,size_t n); size_t strlen(const char *s); int strcmp(const char *a,const char *b);
 #endif
