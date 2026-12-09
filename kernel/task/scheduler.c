@@ -103,6 +103,13 @@ void task_exit_current(void){
     context_switch(&current_task->saved_rsp,scheduler_rsp);
     panic("Exited task resumed");
 }
+void task_sleep_ticks(uint64_t ticks){
+    if(!current_task)return;
+    uint64_t now=timer_ticks();
+    current_task->next=ticks>UINT64_MAX-now?UINT64_MAX:now+ticks;
+    task_yield();
+}
+uint64_t task_current_id(void){return current_task?(uint64_t)(current_task-tasks):UINT64_MAX;}
 void scheduler_preempt(void){
     if(!current_task)return;
     task_t *t=current_task;
