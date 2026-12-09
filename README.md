@@ -13,6 +13,7 @@ NovaOS is an original x86-64 hobby operating system. This repository is building
 - Physical frame bitmap allocator with allocation and free
 - Kernel heap with reusable blocks and free
 - Virtual-memory mapping, translation, and per-process address spaces
+- VFS with a RAM filesystem, directories, file descriptors, and read/write operations
 - NX page protection and CR0 write-protect support when available
 - Preemptive timer-driven scheduler, stackful task contexts, and per-task kernel stacks
 - Ring-3 user mode, validated `int 0x80` syscalls, and process cleanup
@@ -21,7 +22,7 @@ NovaOS is an original x86-64 hobby operating system. This repository is building
 
 ### Processes, tasks, and applications
 
-The scheduler can preempt kernel tasks and user processes. Each scheduled task has its own kernel stack. User processes receive separate lower-half page tables while sharing only the kernel's higher-half mappings. The initial syscall ABI supports serial write, yield, timer ticks, and exit.
+The scheduler can preempt kernel tasks and user processes. Each scheduled task has its own kernel stack. User processes receive separate lower-half page tables while sharing only the kernel's higher-half mappings. The initial syscall ABI supports serial write, yield, timer ticks, exit, and RAM-filesystem open/read/write/close.
 
 The built-in app registry still launches trusted kernel callbacks; those callbacks are not sandboxed. The ring-3 demo is a separate user-mode process that runs a small embedded test program. An ELF loader and general-purpose executable format are not implemented yet.
 
@@ -59,12 +60,11 @@ A successful GitHub Actions run also publishes a `NovaOS-bootable-ISO` artifact.
 
 This is now a boot-tested kernel with preemptive scheduling and a working ring-3 syscall demonstration, but it is not yet a complete general-purpose kernel. Remaining major work includes:
 
-1. VFS, file descriptors, and a persistent filesystem.
-2. Block-device interface and disk driver.
-3. ELF64 loader, dynamic process creation, and executable loading from storage.
-4. More complete process lifecycle, IPC, synchronization, and resource limits.
-5. Broader input, PCI enumeration, USB, networking, and SMP.
-6. A kernel terminal and, later, the graphical desktop/window manager.
+1. Block-device interface, disk driver, and persistent filesystem.
+2. ELF64 loader, dynamic process creation, and executable loading from storage.
+3. More complete process lifecycle, IPC, synchronization, and resource limits.
+4. Broader input, PCI enumeration, USB, networking, and SMP.
+5. A kernel terminal and, later, the graphical desktop/window manager.
 
 The current user process is an embedded test blob, not a loaded ELF file. The kernel has no persistent disk filesystem, network stack, USB stack, SMP, or desktop shell yet.
 
