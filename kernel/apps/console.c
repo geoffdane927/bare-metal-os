@@ -11,7 +11,7 @@ static void print_number(uint64_t value){
 }
 static void prompt(void){serial_write("NovaOS> ");prompt_shown=true;}
 static void command_help(void){
-    serial_write("Commands: help, ls [path], cat <path>, mem, ticks, apps, run <app>, echo <text>, clear\n");
+    serial_write("Commands: help, ls [path], cat <path>, mem, ticks, pci, apps, run <app>, echo <text>, clear\n");
 }
 static void command_execute(void){
     line[line_length]=0;
@@ -37,7 +37,8 @@ static void command_execute(void){
         serial_write(" free=");print_number(pmm_pages_free());serial_putc('\n');
     }else if(!strcmp(cmd,"ticks")){
         serial_write("Timer ticks: ");print_number(timer_ticks());serial_putc('\n');
-    }else if(!strcmp(cmd,"apps"))app_list();
+    }else if(!strcmp(cmd,"pci"))pci_list();
+    else if(!strcmp(cmd,"apps"))app_list();
     else if(!strncmp(cmd,"run ",4)){
         if(app_launch(cmd+4)!=0)serial_write("run: unable to launch app\n");
     }else if(!strncmp(cmd,"echo ",5)){
