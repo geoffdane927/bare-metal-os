@@ -13,6 +13,7 @@ void kmain(void){
     cpu_init();
     gdt_init();
     interrupts_init();
+    pci_init();
     heap_init();
     vm_self_test();
     vfs_init();
