@@ -3,10 +3,11 @@
 #define PMM_MAX_PAGES (PMM_MAX_PHYS / PAGE_SIZE)
 #define PMM_BITMAP_BYTES (PMM_MAX_PAGES / 8)
 static uint8_t frame_bitmap[PMM_BITMAP_BYTES];
+static const uint8_t bit_masks[8]={1,2,4,8,16,32,64,128};
 static uint64_t hhdm_base, free_pages, total_pages, search_hint;
-static inline bool bit_used(uint64_t p){return (frame_bitmap[p>>3]>>(p&7))&1;}
-static inline void set_used(uint64_t p){frame_bitmap[p>>3]|=(uint8_t)(1u<<(p&7));}
-static inline void set_free(uint64_t p){frame_bitmap[p>>3]&=(uint8_t)~(1u<<(p&7));}
+static inline bool bit_used(uint64_t p){return (frame_bitmap[p>>3]&bit_masks[p&7])!=0;}
+static inline void set_used(uint64_t p){frame_bitmap[p>>3]|=bit_masks[p&7];}
+static inline void set_free(uint64_t p){frame_bitmap[p>>3]&=(uint8_t)~bit_masks[p&7];}
 void pmm_init(struct limine_memmap_response *map,uint64_t hhdm){
     hhdm_base=hhdm;
     if(!map||!hhdm)panic("Limine memory map or HHDM missing");
