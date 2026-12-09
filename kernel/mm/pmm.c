@@ -32,7 +32,10 @@ void *pmm_alloc_page(void){
         for(uint64_t p=begin;p<end;p++)if(!bit_used(p)){
             set_used(p);free_pages--;search_hint=p+1;
             void *v=(void *)(uintptr_t)(hhdm_base+p*PAGE_SIZE);
-            memset(v,0,PAGE_SIZE);return v;
+            serial_write("[pmm] zeroing allocated frame\\n");
+            memset(v,0,PAGE_SIZE);
+            serial_write("[pmm] frame cleared\\n");
+            return v;
         }
     }
     return 0;
