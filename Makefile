@@ -43,6 +43,6 @@ iso: build/kernel.elf limine
 	vendor/limine/limine bios-install build/novaos.iso
 run: iso
 	@test -f build/novaos-disk.img || truncate -s 16M build/novaos-disk.img
-	qemu-system-x86_64 -M pc -m 512M -cdrom build/novaos.iso -drive file=build/novaos-disk.img,format=raw,if=ide,index=0 -serial stdio -no-reboot -no-shutdown
+	qemu-system-x86_64 -M pc -m 512M -boot order=d -cdrom build/novaos.iso -drive file=build/novaos-disk.img,format=raw,if=ide,index=0 -serial stdio -no-reboot -no-shutdown
 clean:
 	rm -rf build
