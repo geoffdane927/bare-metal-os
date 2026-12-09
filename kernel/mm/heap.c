@@ -9,7 +9,7 @@ static bool heap_add_page(void){
     b->magic=HEAP_MAGIC;b->size=PAGE_SIZE-sizeof(*b);b->free=true;b->next=blocks;blocks=b;
     return true;
 }
-void heap_init(void){log_info("[heap] entering heap_init");blocks=0;if(!heap_add_page())panic("Cannot initialize heap");log_info("Kernel heap initialized (reusable page-backed allocator).");}
+void heap_init(void){blocks=0;if(!heap_add_page())panic("Cannot initialize heap");log_info("Kernel heap initialized (reusable page-backed allocator).");}
 void *kmalloc(size_t n){
     if(!n)n=1;
     n=(n+15)&~(size_t)15;
