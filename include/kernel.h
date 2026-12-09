@@ -26,7 +26,7 @@ vm_space_t *vm_space_create(void); void vm_space_activate(vm_space_t *space); in
 void pmm_init(struct limine_memmap_response *map,uint64_t hhdm); void *pmm_alloc_page(void); void pmm_free_page(void *page); uint64_t pmm_pages_total(void); uint64_t pmm_pages_free(void);
 void heap_init(void); void *kmalloc(size_t n); void kfree(void *p);
 void gdt_init(void); void tss_set_rsp0(uint64_t stack_top);
-void cpu_init(void); void interrupts_init(void); void timer_init(uint32_t hz); uint64_t timer_ticks(void);
+bool cpu_nx_enabled(void); void cpu_init(void); void interrupts_init(void); void timer_init(uint32_t hz); uint64_t timer_ticks(void);
 void scheduler_init(void); void task_yield(void); int task_create(const char *name,void (*entry)(void *),void *arg,uint32_t interval); void scheduler_run_once(void);
 void apps_init(void); int app_launch(const char *name); void app_list(void);
 void *memset(void *d,int c,size_t n); void *memcpy(void *d,const void *s,size_t n); size_t strlen(const char *s); int strcmp(const char *a,const char *b);
