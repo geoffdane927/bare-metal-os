@@ -13,3 +13,9 @@ jobs:
         run: make build/kernel.elf CROSS=x86_64-linux-gnu-
       - name: Create bootable ISO
         run: make iso CROSS=x86_64-linux-gnu-
+      - name: Upload bootable ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaOS-bootable-ISO
+          path: build/novaos.iso
+          if-no-files-found: error
