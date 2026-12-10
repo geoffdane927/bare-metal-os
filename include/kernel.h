@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include "limine.h"
 #include "blockdev.h"
+#include "mouse.h"
 #define PAGE_SIZE 4096UL
 #define ARRAY_LEN(a) (sizeof(a)/sizeof((a)[0]))
 #define VM_FLAG_WRITE 0x002ULL
@@ -18,7 +19,7 @@ void timer_irq_handler(struct interrupt_frame *frame) __attribute__((interrupt))
 extern void *isr_stub_table[32];
 void exception_dispatch(void *frame) __attribute__((noreturn));
 uint64_t irq_save(void); void irq_restore(uint64_t flags);
-void pic_eoi(void); void keyboard_init(void); int keyboard_getchar(void);
+void pic_eoi(void); void pic_eoi_irq(uint8_t irq); void keyboard_init(void); int keyboard_getchar(void);
 void keyboard_irq_handler(struct interrupt_frame *frame) __attribute__((interrupt));
 void ata_init(void); void pci_init(void); size_t pci_device_count(void); void pci_list(void);
 void serial_init(void); int serial_getchar(void); void serial_write(const char *s); void serial_putc(char c);
