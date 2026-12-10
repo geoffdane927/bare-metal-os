@@ -39,6 +39,7 @@ void keyboard_init(void){
     outb(0x64,0xae);
     for(uint32_t n=0;n<100000&&(inb(0x64)&2);n++){}
     outb(0x60,0xf4);
+    for(uint32_t n=0;n<100000;n++)if(inb(0x64)&1){(void)inb(0x60);break;}
     outb(0x21,0xf9);
     log_info("PS/2 keyboard enabled (set-1 scancode translation).");
 }
