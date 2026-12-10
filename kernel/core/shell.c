@@ -8,7 +8,7 @@ static void print_number(uint64_t value){
 }
 static void prompt(void){serial_write("nova:/# ");}
 static void command_help(void){
-    serial_write("Commands: help, ls [path], cat <path>, touch <path>, mkdir <path>, write <path> <text>, apps, run <app>, exec <elf>, ps, mem, uptime, pci, clear\n");
+    serial_write("Commands: help, ls [path], cat <path>, touch <path>, mkdir <path>, write <path> <text>, apps, run <app>, exec <elf>, ps, mem, uptime, pci, mouse, clear\n");
 }
 static void execute(char *input){
     char *arg=input;while(*arg&&*arg!=' ')arg++;
@@ -47,13 +47,18 @@ static void execute(char *input){
     }
     if(strcmp(input,"apps")==0){app_list();return;}
     if(strcmp(input,"ps")==0){task_list();return;}
-    if(strcmp(input,"ps")==0){task_list();return;}
     if(strcmp(input,"run")==0){
         if(!*arg){serial_write("usage: run <app name>\n");return;}
         if(app_launch(arg)!=0)serial_write("app launch failed\n");
         return;
     }
     if(strcmp(input,"pci")==0){pci_list();return;}
+    if(strcmp(input,"mouse")==0){
+        mouse_state_t state;ps2_mouse_get_state(&state);
+        serial_write("Mouse x=");print_number((uint64_t)(int64_t)state.x);
+        serial_write(" y=");print_number((uint64_t)(int64_t)state.y);
+        serial_write(" buttons=");print_number(state.buttons);serial_putc('\n');return;
+    }
     if(strcmp(input,"mem")==0){
         serial_write("Physical pages: ");print_number(pmm_pages_total());
         serial_write(" total, ");print_number(pmm_pages_free());serial_write(" free\n");return;
