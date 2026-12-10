@@ -1,0 +1,25 @@
+#include <stdint.h>
+/* Poll the legacy 8042 keyboard controller; no IRQ setup or heap required. */
+int keyboard_getchar(void) {
+    static const char map[128]={
+        [0x02]=49,[0x03]=50,[0x04]=51,[0x05]=52,[0x06]=53,
+        [0x07]=54,[0x08]=55,[0x09]=56,[0x0A]=57,[0x0B]=48,
+        [0x0C]=45,[0x0D]=61,[0x0E]=8,[0x0F]=9,
+        [0x10]=113,[0x11]=119,[0x12]=101,[0x13]=114,[0x14]=116,
+        [0x15]=121,[0x16]=117,[0x17]=105,[0x18]=111,[0x19]=112,
+        [0x1A]=91,[0x1B]=93,[0x1C]=10,
+        [0x1E]=97,[0x1F]=115,[0x20]=100,[0x21]=102,[0x22]=103,
+        [0x23]=104,[0x24]=106,[0x25]=107,[0x26]=108,[0x27]=59,
+        [0x28]=39,[0x29]=96,[0x2B]=92,
+        [0x2C]=122,[0x2D]=120,[0x2E]=99,[0x2F]=118,[0x30]=98,
+        [0x31]=110,[0x32]=109,[0x33]=44,[0x34]=46,[0x35]=47,
+        [0x39]=32
+    };
+    uint8_t status;
+    __asm__ volatile ("inb $0x64, %0" : "=a"(status));
+    if (!(status&1)) return -1;
+    uint8_t code;
+    __asm__ volatile ("inb $0x60, %0" : "=a"(code));
+    if (code&0x80) return -1;
+    return code<sizeof(map)?(unsigned char)map[code]:-1;
+}
