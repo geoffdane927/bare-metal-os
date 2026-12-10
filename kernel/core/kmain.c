@@ -22,6 +22,7 @@ void kmain(void){
     vfs_init();
     vfs_list("/");
     keyboard_init();
+    ps2_mouse_init();
     timer_init(100);
     shell_init();
     scheduler_init();
