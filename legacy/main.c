@@ -2,6 +2,7 @@
 extern void console_init(void);
 extern void console_write(const char *);
 extern void pci_scan(void);
+extern void shell_run(void);
 #define MB2_MAGIC 0x36D76289u
 #define MB2_TAG_END 0
 #define MB2_TAG_MMAP 6
@@ -36,6 +37,5 @@ void legacy_main(uint32_t magic,uint32_t info) {
     pci_scan();
     console_write("\r\nLegacy kernel reached successfully.\r\n");
     console_write("Live mode only: no disk writes and no installation.\r\n");
-    console_write("USB and disk drivers are not in this bring-up image yet.\r\n");
-    for (;;) __asm__ volatile("hlt");
+    shell_run();
 }
