@@ -6,6 +6,7 @@ static void print_number(uint64_t value){
     do{digits[n++]=(char)('0'+value%10);value/=10;}while(value&&n<sizeof(digits));
     while(n)serial_putc(digits[--n]);
 }
+static void print_signed(int32_t value){if(value<0){serial_putc('-');print_number((uint64_t)(-(int64_t)value));}else print_number((uint32_t)value);}
 static void prompt(void){serial_write("nova:/# ");}
 static void command_help(void){
     serial_write("Commands: help, ls [path], cat <path>, touch <path>, mkdir <path>, write <path> <text>, apps, run <app>, exec <elf>, ps, mem, uptime, pci, mouse, clear\n");
@@ -55,8 +56,8 @@ static void execute(char *input){
     if(strcmp(input,"pci")==0){pci_list();return;}
     if(strcmp(input,"mouse")==0){
         mouse_state_t state;ps2_mouse_get_state(&state);
-        serial_write("Mouse x=");print_number((uint64_t)(int64_t)state.x);
-        serial_write(" y=");print_number((uint64_t)(int64_t)state.y);
+        serial_write("Mouse x=");print_signed(state.x);
+        serial_write(" y=");print_signed(state.y);
         serial_write(" buttons=");print_number(state.buttons);serial_putc('\n');return;
     }
     if(strcmp(input,"mem")==0){
