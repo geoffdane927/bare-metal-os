@@ -11,7 +11,7 @@ A Pentium III cannot run the existing x86-64 kernel. Use the legacy ISO on that 
 
 ## Important status
 
-The legacy image currently boots through GRUB/Multiboot2, writes to VGA text mode and serial, and enumerates PCI devices. It is an early hardware-bring-up image, **not yet a usable desktop or storage-capable OS**. USB, ATA, filesystems, keyboard input, and an interactive shell still need to be ported/implemented on the legacy path.
+The legacy image currently boots through GRUB/Multiboot2, writes to VGA text mode and serial, enumerates PCI devices, and provides a minimal polling text shell with PS/2 keyboard and serial input. It is an early hardware-bring-up image, **not yet a desktop or storage-capable OS**. USB, ATA, filesystems, and disk mounting still need to be implemented on the legacy path.
 
 The modern x86-64 image includes a Limine BIOS/UEFI boot path, framebuffer splash, CPU exception handling, paging, heap, task scheduler, ring-3 ELF process support, VFS/RAM filesystem, a basic persistent NovaFS, primary-master ATA PIO, PCI enumeration, PS/2 keyboard/mouse, and a serial terminal shell. It is not yet a general-purpose OS.
 
@@ -40,7 +40,7 @@ Test it with 128 MiB RAM:
 qemu-system-i386 -M pc -m 128M -cdrom build/novaos-legacy.iso -serial stdio
 ```
 
-This image uses GRUB Multiboot2 and a 32-bit protected-mode kernel. It does not require x86-64, UEFI, SSE, or a graphics framebuffer.
+This image uses GRUB Multiboot2 and a 32-bit protected-mode kernel. It does not require x86-64, UEFI, SSE, or a graphics framebuffer. The current shell commands are help, pci, clear, and version.
 
 ### Build the modern x86-64 ISO
 
