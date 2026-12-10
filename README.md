@@ -1,93 +1,119 @@
 # NovaOS
 
-NovaOS is an original x86-64 hobby operating system. This repository is building a modular kernel first; the graphical desktop and end-user applications are later milestones.
+NovaOS is a modular, live x86 operating-system project. It is designed to boot from removable media without installing to or modifying the host computer's internal disk.
 
-## Kernel foundation
+There are now two separate CPU targets:
 
-- Limine BIOS/UEFI boot and bootable ISO
-- x86-64 freestanding C and assembly kernel, targeted at baseline x86-64 CPUs
-- COM1 serial diagnostics and framebuffer splash
-- Kernel-owned GDT and 64-bit TSS, with a dedicated double-fault IST stack
-- CPU exception gates for vectors 0–31 with diagnostic reporting
-- IDT, legacy PIC remapping, PIT timer, and PS/2 keyboard IRQ driver
-- PCI device enumeration
-- Physical frame bitmap allocator with allocation and free
-- Kernel heap with reusable blocks and free
-- Virtual-memory mapping, translation, and isolated process address spaces
-- VFS with an in-memory system filesystem and a persistent `/disk` mount
-- Generic block-device API and primary-master ATA PIO driver (LBA28)
-- NovaFS persistent filesystem with metadata, file allocation, and sector I/O
-- Static ELF64 `PT_LOAD` loader for user processes
-- NX page protection and CR0 write-protect support when available
-- Preemptive timer-driven scheduler, stackful task contexts, and per-task kernel stacks
-- Ring-3 user mode and validated `int 0x80` syscalls
-- Process exit cleanup that reclaims user pages and kernel stacks
-- Keyboard-driven serial terminal shell
-- QEMU CI tests for boot, user-mode file I/O, and disk persistence across a second boot
+- **Legacy 32-bit (i686):** Pentium III-class and newer 32-bit x86 PCs. This is the low-memory bring-up target, with a 128 MiB QEMU boot test.
+- **Modern 64-bit (x86-64):** modern PCs, with the existing Limine kernel and broader kernel features.
 
-### Processes, tasks, and applications
+A Pentium III cannot run the existing x86-64 kernel. Use the legacy ISO on that machine.
 
-The scheduler can preempt kernel tasks and user processes. Each scheduled task has its own kernel stack and address space. User processes receive separate lower-half page tables while sharing only the kernel's higher-half mappings.
+## Important status
 
-The syscall ABI currently supports serial write, yield, timer ticks, exit, and filesystem open/read/write/close. The kernel builds a standalone ELF64 test executable, installs it as `/system/demo.elf` in RAM and `/disk/demo.elf` on persistent storage, loads its loadable segments into user memory, and runs it at ring 3. The test program writes a file to `/disk/message.txt`, reads it back, yields to the scheduler, and exits.
+The legacy image currently boots through GRUB/Multiboot2, writes to VGA text mode and serial, and enumerates PCI devices. It is an early hardware-bring-up image, **not yet a usable desktop or storage-capable OS**. USB, ATA, filesystems, keyboard input, and an interactive shell still need to be ported/implemented on the legacy path.
 
-The built-in app registry still launches trusted kernel callbacks; those callbacks are not sandboxed. The ELF loader supports simple static executables with loadable segments; dynamic linking, relocations, shared libraries, arguments/environment, and loading arbitrary programs from disk are not implemented yet.
+The modern x86-64 image includes a Limine BIOS/UEFI boot path, framebuffer splash, CPU exception handling, paging, heap, task scheduler, ring-3 ELF process support, VFS/RAM filesystem, a basic persistent NovaFS, primary-master ATA PIO, PCI enumeration, PS/2 keyboard/mouse, and a serial terminal shell. It is not yet a general-purpose OS.
 
-### Storage limits
+## Build on Windows 10/11 using WSL2
 
-The current ATA driver supports one primary-master LBA28 device. NovaFS uses the first 16 MiB, a fixed metadata layout, 64 root-directory entries, and files up to 2 KiB. It has no partition table support, subdirectories, journaling, or power-loss recovery. The VFS RAM filesystem remains volatile; NovaFS files under `/disk` persist on the attached disk image.
-
-## Build on Windows 10/11
-
-The recommended Windows route is WSL2 with Ubuntu. In an Ubuntu terminal:
+Install Ubuntu in WSL2, then:
 
 ```sh
 sudo apt update
-sudo apt install -y build-essential gcc-x86-64-linux-gnu binutils-x86-64-linux-gnu xorriso git qemu-system-x86
+sudo apt install -y build-essential gcc-x86-64-linux-gnu binutils-x86-64-linux-gnu gcc-multilib grub-pc-bin grub-common xorriso mtools git qemu-system-x86
 git clone https://github.com/geoffdane927/bare-metal-os.git
 cd bare-metal-os
+```
+
+### Build the Pentium III / legacy live ISO
+
+```sh
+make legacy-iso
+```
+
+Output: `build/novaos-legacy.iso`
+
+Test it with 128 MiB RAM:
+
+```sh
+qemu-system-i386 -M pc -m 128M -cdrom build/novaos-legacy.iso -serial stdio
+```
+
+This image uses GRUB Multiboot2 and a 32-bit protected-mode kernel. It does not require x86-64, UEFI, SSE, or a graphics framebuffer.
+
+### Build the modern x86-64 ISO
+
+```sh
 make CROSS=x86_64-linux-gnu- toolchain-check
 make CROSS=x86_64-linux-gnu-
+```
+
+Output: `build/novaos.iso`
+
+QEMU test:
+
+```sh
 make CROSS=x86_64-linux-gnu- run
 ```
 
-The first ISO build downloads and builds the Limine binary bootloader. The ISO is written to `build/novaos.iso`; QEMU boots it as a virtual CD and attaches `build/novaos-disk.img` as a persistent IDE disk. Kernel logs and the shell prompt appear in the terminal, while keyboard input is sent to the QEMU window. The disk image is retained between `make run` launches; `make clean` removes it with the rest of `build/`.
+The existing modern kernel's persistent disk test uses a QEMU IDE disk image. Do not connect a real disk to this test.
 
-A successful GitHub Actions run publishes a `NovaOS-bootable-ISO` artifact. Open the repository's **Actions** tab, select the latest successful **Kernel build**, and download the artifact.
+## Booting from removable media
 
-### Shell commands
+Both ISO images are live boot images, not installers. When the legacy target gains storage support, the intended behavior is:
 
-Type `help` at the NovaOS prompt. Available commands include:
+- boot and run entirely from the USB/CD boot medium;
+- detect internal and external drives as data devices;
+- never partition, format, or install to a drive automatically;
+- mount detected filesystems read-only by default;
+- require an explicit user action before enabling writes.
 
-- `ls /` and `ls /disk`
-- `cat /system/motd.txt` or `cat /disk/message.txt`
-- `touch /disk/notes.txt`
-- `write /disk/notes.txt hello from NovaOS`
-- `mkdir /home/projects`
-- `apps`, `ps`, `exec /disk/demo.elf`, `mem`, `uptime`, `pci`, and `clear`
+For now, the legacy ISO is suitable for testing the bootloader, text output, and PCI enumeration only. Do not use it to access or modify real disks yet. Writing an ISO to a USB stick with a tool such as Rufus is a separate operation and will erase the selected USB stick; choose the correct removable device.
+
+## Modern kernel features
+
+- Limine BIOS/UEFI boot
+- COM1 serial diagnostics and framebuffer splash
+- GDT, TSS, IDT, CPU exceptions, PIC, PIT
+- Physical frame allocator, virtual memory, and kernel heap
+- Preemptive scheduler and background tasks
+- Ring-3 user mode, validated syscalls, and static ELF64 loader
+- VFS, RAM filesystem, and basic persistent NovaFS
+- Generic block-device interface and primary-master ATA PIO (LBA28)
+- PCI enumeration and PS/2 keyboard/mouse
+- Serial terminal shell and sample system monitor/clock tasks
+
+The modern ATA implementation currently supports only one primary-master LBA28 device. NovaFS is intentionally small and is not a mature journaled filesystem. The modern image should continue to be tested in QEMU, not on valuable physical disks.
 
 ## Project layout
 
-- `kernel/boot/` — bootloader requests and handoff
-- `kernel/arch/x86_64/` — CPU setup, GDT/TSS, exception stubs, IDT, PIC, PIT, user-mode entry, syscall entry
-- `kernel/drivers/` — serial, framebuffer, PS/2 keyboard, PCI, block-device registry, ATA PIO
-- `kernel/mm/` — physical frames, virtual memory, and kernel heap
-- `kernel/fs/` — VFS, RAM filesystem, and persistent NovaFS
-- `kernel/core/` — kernel entry, logging, panic, utility routines, terminal shell
-- `kernel/task/` — context switching, scheduler, syscall dispatcher, ELF loader, process management
-- `kernel/apps/` — built-in app registry and sample services
-- `user/` — standalone user-mode ELF test program and linker script
-- `include/` — shared kernel interfaces
-- `docs/` — design notes and roadmap
+- `kernel/arch/x86_64/` — modern x86-64 CPU setup, interrupts, syscall and context-switch assembly
+- `kernel/boot/` — Limine boot requests
+- `kernel/core/` — kernel entry, logging, panic, shell
+- `kernel/drivers/` — modern PCI, ATA, framebuffer, serial, PS/2
+- `kernel/mm/` — physical memory, virtual memory, heap
+- `kernel/fs/` — VFS and NovaFS
+- `kernel/task/` — scheduler, processes, ELF loader, syscalls
+- `legacy/` — independent 32-bit Multiboot2 bring-up kernel
+- `include/` — modern kernel interfaces
+- `user/` — modern ring-3 ELF test applications
+- `docs/PORTABILITY.md` — portability goals, memory rules, and driver roadmap
 
-## Remaining kernel milestones
+## Driver roadmap
 
-NovaOS now boots in QEMU, preempts tasks, runs ELF user code, provides a RAM VFS and persistent disk filesystem, and has a working command shell. It is not yet a complete general-purpose kernel. Remaining major work includes:
+The driver plan is deliberately staged so legacy and modern machines can share portable device interfaces:
 
-1. Partition support, safer storage recovery, larger files, directories, and broader disk/controller support.
-2. Loading arbitrary executables from persistent storage and fuller ELF support.
-3. More complete process lifecycle, IPC, synchronization, and resource limits.
-4. Broader device drivers, USB, networking, and SMP.
-5. A framebuffer text console and, later, the graphical desktop/window manager.
+1. Complete legacy memory manager, interrupt handling, keyboard, and shell.
+2. ATA PIO for legacy IDE controllers, then ATAPI optical drives.
+3. USB 1.1 UHCI/OHCI for old PCs and USB mass-storage Bulk-Only Transport.
+4. FAT12/16/32 and MBR partition discovery, read-only first.
+5. USB 2.0 EHCI and USB 3.x xHCI for newer systems.
+6. SATA AHCI and NVMe for modern systems.
+7. Optional graphics, networking, audio, and desktop services.
 
-**Do not install this on physical hardware.** Continue testing in QEMU until storage, driver, and recovery paths are substantially more complete.
+PCI enumeration is not the same as having drivers for every PCI device. Each controller needs a real driver, including BAR mapping, interrupt handling, DMA constraints, and its device protocol.
+
+## Safety
+
+**Do not install NovaOS on a physical computer or use it on disks containing important data.** The legacy image is currently a read-only hardware bring-up kernel, but storage support is not implemented yet. The modern kernel contains a write-capable experimental filesystem and must remain in QEMU until storage safety and recovery are substantially improved.
