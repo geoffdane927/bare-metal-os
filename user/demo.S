@@ -26,6 +26,13 @@ _start:
     movq $2,%rax
     int $0x80
 
+    movq $10,%rax
+    int $0x80
+
+    movq $9,%rax
+    movq $3,%rdi
+    int $0x80
+
     movq $5,%rax
     leaq file_path(%rip),%rdi
     xorq %rsi,%rsi
