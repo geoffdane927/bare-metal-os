@@ -33,6 +33,8 @@ jobs:
           grep -q "PCI scan complete" build/legacy-serial.log
           grep -q "Legacy kernel reached successfully" build/legacy-serial.log
           grep -q "no disk writes and no installation" build/legacy-serial.log
+          grep -q "NovaOS live shell. Type help." build/legacy-serial.log
+          grep -q "nova:/#" build/legacy-serial.log
       - name: Modern QEMU boot smoke test
         shell: bash
         run: |
