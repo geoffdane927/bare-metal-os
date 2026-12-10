@@ -9,7 +9,7 @@ ASM_SOURCES := $(shell find kernel -name '*.S')
 USER_OBJECTS := build/user_demo_blob.o build/user_fault_demo_blob.o
 OBJECTS := $(patsubst kernel/%.c,build/%.o,$(SOURCES)) $(patsubst kernel/%.S,build/%.asm.o,$(ASM_SOURCES)) $(USER_OBJECTS)
 LEGACY_CFLAGS := -m32 -march=i686 -mtune=generic -std=gnu11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-stack-protector -fno-pic -fno-pie -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables
-LEGACY_OBJECTS := build/legacy/boot.o build/legacy/main.o build/legacy/console.o build/legacy/pci.o
+LEGACY_OBJECTS := build/legacy/boot.o build/legacy/main.o build/legacy/console.o build/legacy/pci.o build/legacy/keyboard.o build/legacy/shell.o
 .PHONY: all clean iso run toolchain-check limine legacy-iso legacy-run
 all: iso
 toolchain-check:
