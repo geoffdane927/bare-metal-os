@@ -8,12 +8,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential gcc-x86-64-linux-gnu binutils-x86-64-linux-gnu xorriso git qemu-system-x86
-      - name: Compile kernel ELF
+        run: sudo apt-get update && sudo apt-get install -y build-essential gcc-x86-64-linux-gnu binutils-x86-64-linux-gnu gcc-multilib grub-pc-bin grub-common xorriso mtools git qemu-system-x86
+      - name: Compile modern x86-64 kernel
         run: make build/kernel.elf CROSS=x86_64-linux-gnu-
-      - name: Create bootable ISO
+      - name: Create modern bootable ISO
         run: make iso CROSS=x86_64-linux-gnu-
-      - name: QEMU boot smoke test
+      - name: Compile legacy 32-bit kernel
+        run: make build/novaos-legacy.elf
+      - name: Create legacy live ISO
+        run: make legacy-iso
+      - name: Legacy QEMU boot test at 128 MiB
+        shell: bash
+        run: |
+          set +e
+          timeout 8s qemu-system-i386 -M pc -m 128M -cdrom build/novaos-legacy.iso -serial file:build/legacy-serial.log -display none -no-reboot
+          result=$?
+          set -e
+          if [ "$result" -ne 124 ] && [ "$result" -ne 0 ]; then
+            echo "Legacy QEMU exited unexpectedly: $result"
+            exit "$result"
+          fi
+          cat build/legacy-serial.log
+          grep -q "Boot path: GRUB Multiboot2 / 32-bit protected mode" build/legacy-serial.log
+          grep -q "PCI scan complete" build/legacy-serial.log
+          grep -q "Legacy kernel reached successfully" build/legacy-serial.log
+          grep -q "no disk writes and no installation" build/legacy-serial.log
+      - name: Modern QEMU boot smoke test
         shell: bash
         run: |
           truncate -s 16M build/novaos-disk.img
@@ -48,9 +68,15 @@ jobs:
           grep -q "NovaFS recovered existing filesystem from disk" build/serial-second.log
           grep -q "Loaded /disk/demo.elf into an isolated ring-3 process." build/serial-second.log
           grep -q "ELF loader + VFS readback passed!" build/serial-second.log
-      - name: Upload bootable ISO
+      - name: Upload modern ISO
         uses: actions/upload-artifact@v4
         with:
-          name: NovaOS-bootable-ISO
+          name: NovaOS-modern-x86-64-ISO
           path: build/novaos.iso
+          if-no-files-found: error
+      - name: Upload legacy 32-bit live ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaOS-legacy-32-bit-live-ISO
+          path: build/novaos-legacy.iso
           if-no-files-found: error
