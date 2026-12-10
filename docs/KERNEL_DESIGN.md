@@ -18,6 +18,7 @@ NovaOS is a freestanding x86-64 kernel loaded by Limine.
 - COM1 serial output is used for early diagnostics, syscall write, and the interactive shell.
 - The framebuffer driver draws the boot splash.
 - The PS/2 keyboard driver handles set-1 make/break codes via IRQ1 and places translated ASCII characters into a small non-blocking queue. Extended keys and advanced keyboard layouts are not implemented.
+- kernel/drivers/ps2_mouse.c enables the auxiliary PS/2 port and handles three-byte relative mouse packets on IRQ12. The shell's mouse command reports accumulated motion and button state.
 - `kernel/drivers/pci.c` enumerates PCI configuration space.
 - `kernel/drivers/blockdev.c` registers block devices and validates sector I/O requests.
 - `kernel/drivers/ata_pio.c` detects the primary-master ATA device and implements LBA28 PIO reads/writes. The current implementation is single-device and polling-based.
