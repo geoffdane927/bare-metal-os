@@ -22,8 +22,8 @@ void pci_scan(void) {
             id=pci_read((uint8_t)b,s,f,0); if ((uint16_t)id==0xFFFF) continue;
             uint32_t cls=pci_read((uint8_t)b,s,f,8);
             console_write("  "); hex8((uint8_t)b); console_write(":"); hex8(s); console_write("."); hex8(f);
-            console_write(" "); hex8((uint8_t)(id>>16)); hex8((uint8_t)(id>>24));
-            console_write(":"); hex8((uint8_t)(id>>8)); hex8((uint8_t)(id>>16));
+            console_write(" "); hex8((uint8_t)(id>>24)); hex8((uint8_t)(id>>16));
+            console_write(":"); hex8((uint8_t)id); hex8((uint8_t)(id>>8));
             console_write(" class "); hex8((uint8_t)(cls>>24)); console_write("/");
             hex8((uint8_t)(cls>>16)); console_write("\r\n"); ++found;
         }
